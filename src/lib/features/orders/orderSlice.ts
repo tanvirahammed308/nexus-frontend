@@ -57,7 +57,7 @@ const getErrorMessage = (error: unknown): string => {
   return "Something went wrong. Please try again.";
 };
 
-// Fetch All Orders
+// Fetch All Orders (Admin)
 export const fetchOrders = createAsyncThunk<
   Order[],
   void,
@@ -65,6 +65,20 @@ export const fetchOrders = createAsyncThunk<
 >("orders/fetchOrders", async (_, { rejectWithValue }) => {
   try {
     const response = await api.get<Order[]>("/orders");
+    return response.data;
+  } catch (error: unknown) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
+// Fetch Logged-in User's Orders
+export const fetchMyOrders = createAsyncThunk<
+  Order[],
+  void,
+  { rejectValue: string }
+>("orders/fetchMyOrders", async (_, { rejectWithValue }) => {
+  try {
+    const response = await api.get<Order[]>("/orders/my-orders");
     return response.data;
   } catch (error: unknown) {
     return rejectWithValue(getErrorMessage(error));
@@ -113,7 +127,7 @@ const orderSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch Orders
+      // Fetch All Orders
       .addCase(fetchOrders.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -124,8 +138,21 @@ const orderSlice = createSlice({
       })
       .addCase(fetchOrders.rejected, (state, action) => {
         state.isLoading = false;
-        state.error =
-          action.payload ?? "Failed to fetch orders.";
+        state.error = action.payload ?? "Failed to fetch orders.";
+      })
+
+      // Fetch My Orders
+      .addCase(fetchMyOrders.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchMyOrders.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.orders = action.payload;
+      })
+      .addCase(fetchMyOrders.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload ?? "Failed to fetch your orders.";
       })
 
       // Update Order

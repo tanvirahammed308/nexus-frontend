@@ -4,6 +4,9 @@ import authReducer from "@/lib/features/auth/authSlice";
 import productReducer from "@/lib/features/products/productSlice";
 import userReducer from "@/lib/features/users/userSlice";
 import orderReducer from "@/lib/features/orders/orderSlice";
+import addressReducer from "@/lib/features/addresses/addressSlice";
+import wishlistReducer from "@/lib/features/wishlist/wishlistSlice";
+
 
 
 export const makeStore = () => {
@@ -13,6 +16,8 @@ export const makeStore = () => {
       products: productReducer,
        users: userReducer,
         orders: orderReducer,
+        addresses: addressReducer,
+    wishlist: wishlistReducer,
     },
   });
 };
