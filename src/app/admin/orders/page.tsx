@@ -2,7 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+
 import {
   FiPackage,
   FiRefreshCw,
@@ -12,10 +13,10 @@ import {
   FiChevronRight,
   FiMapPin,
   FiX,
+  FiArrowLeft,
 } from "react-icons/fi";
 
-import { useDispatch, useSelector } from "react-redux";
-import type { RootState, AppDispatch } from "@/lib/store";
+import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 
 import {
   fetchOrders,
@@ -24,7 +25,9 @@ import {
 } from "@/lib/features/orders/orderSlice";
 
 import type { Order } from "@/types/order";
+
 import Alert from "@/components/ui/Alert";
+import AdminGuard from "@/components/auth/AdminGuard";
 
 type AlertVariant = "success" | "error" | "warning" | "info";
 
@@ -63,33 +66,34 @@ const getStatusStyle = (status: string) => {
   }
 };
 
-export default function AdminOrdersPage() {
-  const router = useRouter();
-  const dispatch = useDispatch<AppDispatch>();
-
-  // Auth State
-  const {
-    user: admin,
-    isAuthenticated,
-    isLoading: authLoading,
-  } = useSelector((state: RootState) => state.auth);
+function AdminOrdersContent() {
+  const dispatch = useAppDispatch();
 
   // Orders Redux State
-  const { orders, isLoading, error } = useSelector(
-    (state: RootState) => state.orders
+  const { orders, isLoading, error } = useAppSelector(
+    (state) => state.orders
   );
 
   // Local State
   const [search, setSearch] = useState("");
   const [alert, setAlert] = useState<AlertState | null>(null);
 
-  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [orderToDelete, setOrderToDelete] =
+    useState<Order | null>(null);
+
   const [deleting, setDeleting] = useState(false);
-  const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
+
+  const [updatingOrderId, setUpdatingOrderId] =
+    useState<number | null>(null);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [ordersPerPage, setOrdersPerPage] = useState(5);
+
+  // Fetch Orders
+  useEffect(() => {
+    void dispatch(fetchOrders());
+  }, [dispatch]);
 
   // Custom Alert
   const showAlert = (type: AlertVariant, message: string) => {
@@ -106,23 +110,6 @@ export default function AdminOrdersPage() {
 
     return () => clearTimeout(timer);
   }, [alert]);
-
-  // Admin Protection and Fetch Orders
-  useEffect(() => {
-    if (authLoading) return;
-
-    if (!isAuthenticated || !admin) {
-      router.replace("/login");
-      return;
-    }
-
-    if (admin.role !== "ADMIN") {
-      router.replace("/");
-      return;
-    }
-
-    void dispatch(fetchOrders());
-  }, [authLoading, isAuthenticated, admin, dispatch, router]);
 
   // Search Orders
   const filteredOrders = orders.filter((order) => {
@@ -214,6 +201,7 @@ export default function AdminOrdersPage() {
       await dispatch(deleteOrder(orderToDelete.id)).unwrap();
 
       setOrderToDelete(null);
+
       showAlert("success", "Order deleted successfully!");
     } catch (error: unknown) {
       console.error("Order deletion failed:", error);
@@ -222,7 +210,9 @@ export default function AdminOrdersPage() {
 
       showAlert(
         "error",
-        typeof error === "string" ? error : "Failed to delete order."
+        typeof error === "string"
+          ? error
+          : "Failed to delete order."
       );
     } finally {
       setDeleting(false);
@@ -235,30 +225,19 @@ export default function AdminOrdersPage() {
       await dispatch(fetchOrders()).unwrap();
 
       setCurrentPage(1);
+
       showAlert("success", "Orders refreshed successfully!");
     } catch (error: unknown) {
       console.error("Order refresh failed:", error);
 
       showAlert(
         "error",
-        typeof error === "string" ? error : "Failed to refresh orders."
+        typeof error === "string"
+          ? error
+          : "Failed to refresh orders."
       );
     }
   };
-
-  // Loading and Authorization
-  if (
-    authLoading ||
-    !isAuthenticated ||
-    !admin ||
-    admin.role !== "ADMIN"
-  ) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#01A6E4]" />
-      </div>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-[#F5F7FB] p-4 sm:p-8">
@@ -270,6 +249,17 @@ export default function AdminOrdersPage() {
           onClose={() => setAlert(null)}
         />
       )}
+
+      {/* Back to Dashboard */}
+      <div className="mb-5">
+        <Link
+          href="/admin/dashboard"
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-[#2B426A] transition hover:border-[#01A6E4] hover:bg-sky-50 hover:text-[#01A6E4]"
+        >
+          <FiArrowLeft size={17} />
+          Back to Dashboard
+        </Link>
+      </div>
 
       {/* Header */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -557,7 +547,9 @@ export default function AdminOrdersPage() {
               <button
                 type="button"
                 onClick={() =>
-                  setCurrentPage((previous) => Math.max(1, previous - 1))
+                  setCurrentPage((previous) =>
+                    Math.max(1, previous - 1)
+                  )
                 }
                 disabled={activePage === 1}
                 aria-label="Previous page"
@@ -687,5 +679,13 @@ export default function AdminOrdersPage() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <AdminGuard>
+      <AdminOrdersContent />
+    </AdminGuard>
   );
 }

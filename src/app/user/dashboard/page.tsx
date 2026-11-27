@@ -434,10 +434,7 @@ export default function UserDashboardPage() {
 
           </div>
 
-          {/* Footer */}
-          <div className="mt-8 text-center text-xs text-gray-400">
-            © {new Date().getFullYear()} NexaCart. All rights reserved.
-          </div>
+          
 
         </div>
       </main>

@@ -2,7 +2,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+
 import {
   FiSearch,
   FiTrash2,
@@ -12,10 +13,10 @@ import {
   FiX,
   FiChevronLeft,
   FiChevronRight,
+  FiArrowLeft,
 } from "react-icons/fi";
 
-import { useDispatch, useSelector } from "react-redux";
-import type { RootState, AppDispatch } from "@/lib/store";
+import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 
 import {
   fetchUsers,
@@ -24,7 +25,9 @@ import {
 } from "@/lib/features/users/userSlice";
 
 import type { User } from "@/types/user";
+
 import Alert from "@/components/ui/Alert";
+import AdminGuard from "@/components/auth/AdminGuard";
 
 type AlertVariant = "success" | "error" | "warning" | "info";
 
@@ -33,20 +36,12 @@ interface AlertState {
   message: string;
 }
 
-export default function AdminUsersPage() {
-  const router = useRouter();
-  const dispatch = useDispatch<AppDispatch>();
-
-  // Redux Auth State
-  const {
-    user: admin,
-    isAuthenticated,
-    isLoading: authLoading,
-  } = useSelector((state: RootState) => state.auth);
+function AdminUsersContent() {
+  const dispatch = useAppDispatch();
 
   // Redux Users State
-  const { users, isLoading, error } = useSelector(
-    (state: RootState) => state.users
+  const { users, isLoading, error } = useAppSelector(
+    (state) => state.users
   );
 
   // Local States
@@ -66,12 +61,17 @@ export default function AdminUsersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [usersPerPage, setUsersPerPage] = useState(5);
 
+  // Fetch Users
+  useEffect(() => {
+    void dispatch(fetchUsers());
+  }, [dispatch]);
+
   // Custom Alert
   const showAlert = (type: AlertVariant, message: string) => {
     setAlert({ type, message });
   };
 
-  // Automatically close alert
+  // Automatically Close Alert
   useEffect(() => {
     if (!alert) return;
 
@@ -82,29 +82,12 @@ export default function AdminUsersPage() {
     return () => clearTimeout(timer);
   }, [alert]);
 
-  // Admin Protection and Initial User Loading
-  useEffect(() => {
-    if (authLoading) return;
-
-    if (!isAuthenticated || !admin) {
-      router.replace("/login");
-      return;
-    }
-
-    if (admin.role !== "ADMIN") {
-      router.replace("/");
-      return;
-    }
-
-    void dispatch(fetchUsers());
-  }, [authLoading, isAuthenticated, admin, dispatch, router]);
-
   // Search Users
   const filteredUsers = users.filter((item) => {
     const query = search.trim().toLowerCase();
 
     return (
-      item.name.toLowerCase().includes(query) ||
+      (item.name ?? "").toLowerCase().includes(query) ||
       item.email.toLowerCase().includes(query) ||
       String(item.id).includes(query)
     );
@@ -137,7 +120,7 @@ export default function AdminUsersPage() {
   // Open Edit Modal
   const handleEdit = (item: User) => {
     setSelectedUser(item);
-    setName(item.name);
+    setName(item.name ?? "");
     setEmail(item.email);
   };
 
@@ -145,7 +128,7 @@ export default function AdminUsersPage() {
   const handleUpdate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!selectedUser) return;
+    if (!selectedUser || saving) return;
 
     if (!name.trim() || !email.trim()) {
       showAlert("warning", "Name and email are required.");
@@ -170,7 +153,9 @@ export default function AdminUsersPage() {
 
       showAlert(
         "error",
-        typeof error === "string" ? error : "Failed to update user."
+        typeof error === "string"
+          ? error
+          : "Failed to update user."
       );
     } finally {
       setSaving(false);
@@ -200,7 +185,9 @@ export default function AdminUsersPage() {
 
       showAlert(
         "error",
-        typeof error === "string" ? error : "Failed to delete user."
+        typeof error === "string"
+          ? error
+          : "Failed to delete user."
       );
     } finally {
       setDeleting(false);
@@ -219,24 +206,12 @@ export default function AdminUsersPage() {
 
       showAlert(
         "error",
-        typeof error === "string" ? error : "Failed to refresh users."
+        typeof error === "string"
+          ? error
+          : "Failed to refresh users."
       );
     }
   };
-
-  // Loading and Authorization
-  if (
-    authLoading ||
-    !isAuthenticated ||
-    !admin ||
-    admin.role !== "ADMIN"
-  ) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#01A6E4]" />
-      </div>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-[#F5F7FB] p-4 sm:p-8">
@@ -248,6 +223,17 @@ export default function AdminUsersPage() {
           onClose={() => setAlert(null)}
         />
       )}
+
+      {/* Back to Dashboard */}
+      <div className="mb-5">
+        <Link
+          href="/admin/dashboard"
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-[#2B426A] transition hover:border-[#01A6E4] hover:bg-sky-50 hover:text-[#01A6E4]"
+        >
+          <FiArrowLeft size={17} />
+          Back to Dashboard
+        </Link>
+      </div>
 
       {/* Header */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -378,11 +364,11 @@ export default function AdminUsersPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 font-bold text-[#01A6E4]">
-                          {item.name.charAt(0).toUpperCase()}
+                          {(item.name ?? "U").charAt(0).toUpperCase()}
                         </div>
 
                         <span className="font-semibold text-[#2B426A]">
-                          {item.name}
+                          {item.name || "Unnamed User"}
                         </span>
                       </div>
                     </td>
@@ -653,5 +639,13 @@ export default function AdminUsersPage() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <AdminGuard>
+      <AdminUsersContent />
+    </AdminGuard>
   );
 }

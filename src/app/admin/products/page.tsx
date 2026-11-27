@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import type { ChangeEvent } from "react";
 
 import {
@@ -14,6 +15,7 @@ import {
   FiPackage,
   FiChevronLeft,
   FiChevronRight,
+  FiArrowLeft,
 } from "react-icons/fi";
 
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
@@ -30,7 +32,8 @@ import Alert from "@/components/ui/Alert";
 
 import type { Product } from "@/types/product";
 
-// Product Image Component
+// -------------------- Product Image --------------------
+
 function ProductImage({
   src,
   alt,
@@ -61,6 +64,8 @@ function ProductImage({
   );
 }
 
+// -------------------- Products Page Content --------------------
+
 function ProductsPageContent() {
   const dispatch = useAppDispatch();
 
@@ -86,21 +91,19 @@ function ProductsPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
 
-  // Fetch products
+  // -------------------- Fetch Products --------------------
+
   useEffect(() => {
     void dispatch(fetchProducts());
   }, [dispatch]);
 
-  // ==========================================
-  // PAGINATION
-  // ==========================================
+  // -------------------- Pagination --------------------
 
   const totalPages = Math.max(
     1,
     Math.ceil(products.length / itemsPerPage)
   );
 
-  // Calculate a valid page without changing state
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
   const paginatedProducts = useMemo(() => {
@@ -127,9 +130,7 @@ function ProductsPageContent() {
     [totalPages]
   );
 
-  // ==========================================
-  // ADD PRODUCT
-  // ==========================================
+  // -------------------- Add Product --------------------
 
   function handleAddProduct() {
     dispatch(clearProductError());
@@ -138,9 +139,7 @@ function ProductsPageContent() {
     setIsModalOpen(true);
   }
 
-  // ==========================================
-  // EDIT PRODUCT
-  // ==========================================
+  // -------------------- Edit Product --------------------
 
   function handleEditProduct(product: Product) {
     dispatch(clearProductError());
@@ -149,9 +148,7 @@ function ProductsPageContent() {
     setIsModalOpen(true);
   }
 
-  // ==========================================
-  // CLOSE PRODUCT MODAL
-  // ==========================================
+  // -------------------- Close Product Modal --------------------
 
   function handleCloseModal() {
     setIsModalOpen(false);
@@ -159,9 +156,7 @@ function ProductsPageContent() {
     dispatch(clearProductError());
   }
 
-  // ==========================================
-  // FORM SUCCESS
-  // ==========================================
+  // -------------------- Form Success --------------------
 
   function handleFormSuccess() {
     setIsModalOpen(false);
@@ -178,9 +173,7 @@ function ProductsPageContent() {
     void dispatch(fetchProducts());
   }
 
-  // ==========================================
-  // DELETE PRODUCT
-  // ==========================================
+  // -------------------- Delete Product --------------------
 
   function handleDeleteProduct(product: Product) {
     setSuccess("");
@@ -190,7 +183,7 @@ function ProductsPageContent() {
     setIsDeleteModalOpen(true);
   }
 
-  // Close delete modal
+  // Close Delete Modal
   function handleCloseDeleteModal() {
     if (isDeleting) return;
 
@@ -198,7 +191,7 @@ function ProductsPageContent() {
     setSelectedProduct(null);
   }
 
-  // Confirm delete
+  // Confirm Delete
   async function confirmDeleteProduct() {
     if (!selectedProduct || isDeleting) return;
 
@@ -220,9 +213,7 @@ function ProductsPageContent() {
     }
   }
 
-  // ==========================================
-  // REFRESH PRODUCTS
-  // ==========================================
+  // -------------------- Refresh Products --------------------
 
   async function handleRefresh() {
     setSuccess("");
@@ -236,9 +227,7 @@ function ProductsPageContent() {
     }
   }
 
-  // ==========================================
-  // ITEMS PER PAGE
-  // ==========================================
+  // -------------------- Items Per Page --------------------
 
   function handleItemsPerPageChange(
     event: ChangeEvent<HTMLSelectElement>
@@ -247,9 +236,7 @@ function ProductsPageContent() {
     setCurrentPage(1);
   }
 
-  // ==========================================
-  // CHANGE PAGE
-  // ==========================================
+  // -------------------- Pagination Controls --------------------
 
   function handlePreviousPage() {
     setCurrentPage((page) => Math.max(1, page - 1));
@@ -261,16 +248,24 @@ function ProductsPageContent() {
     );
   }
 
-  // ==========================================
-  // UI
-  // ==========================================
+  // -------------------- UI --------------------
 
   return (
     <div className="min-h-screen space-y-6 p-4 md:p-8">
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
         <div>
+          {/* Back to Dashboard */}
+          <Link
+            href="/admin/dashboard"
+            className="mb-4 inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-[#2B426A] transition hover:border-[#01A6E4] hover:bg-sky-50 hover:text-[#01A6E4]"
+          >
+            <FiArrowLeft size={17} />
+            Back to Dashboard
+          </Link>
+
           <h1 className="text-2xl font-bold text-[#2B426A] md:text-3xl">
             Products Management
           </h1>
@@ -663,7 +658,8 @@ function ProductsPageContent() {
   );
 }
 
-// Admin Protected Product Page
+// -------------------- Admin Protected Page --------------------
+
 export default function AdminProductsPage() {
   return (
     <AdminGuard>
