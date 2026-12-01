@@ -16,6 +16,11 @@ const cartSlice = createSlice({
   name: "cart",
   initialState,
   reducers: {
+    // Restore cart from localStorage
+    hydrateCart: (state, action: PayloadAction<CartItem[]>) => {
+      state.items = action.payload;
+    },
+
     addToCart: (
       state,
       action: PayloadAction<AddToCartPayload>,
@@ -89,6 +94,7 @@ const cartSlice = createSlice({
 });
 
 export const {
+  hydrateCart,
   addToCart,
   removeFromCart,
   updateCartQuantity,

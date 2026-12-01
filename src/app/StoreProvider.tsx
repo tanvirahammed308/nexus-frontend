@@ -14,6 +14,9 @@ import {
   type AuthUser,
 } from "@/lib/features/auth/authSlice";
 
+import { hydrateCart } from "@/lib/features/cart/cartSlice";
+import type { CartItem } from "@/types/cart";
+
 interface StoreProviderProps {
   children: ReactNode;
 }
@@ -34,6 +37,37 @@ function isAuthUser(value: unknown): value is AuthUser {
   );
 }
 
+function isCartItem(value: unknown): value is CartItem {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  if (
+    !("productId" in value) ||
+    !("name" in value) ||
+    !("image" in value) ||
+    !("price" in value) ||
+    !("quantity" in value) ||
+    !("stock" in value)
+  ) {
+    return false;
+  }
+
+  return (
+    typeof value.productId === "string" &&
+    typeof value.name === "string" &&
+    (typeof value.image === "string" || value.image === null) &&
+    typeof value.price === "number" &&
+    Number.isFinite(value.price) &&
+    typeof value.quantity === "number" &&
+    Number.isInteger(value.quantity) &&
+    value.quantity >= 1 &&
+    typeof value.stock === "number" &&
+    Number.isInteger(value.stock) &&
+    value.stock >= value.quantity
+  );
+}
+
 export default function StoreProvider({
   children,
 }: StoreProviderProps) {
@@ -42,19 +76,51 @@ export default function StoreProvider({
   useEffect(() => {
     let cancelled = false;
 
-    async function restoreAuthentication(): Promise<void> {
-      // console.log("========== AUTH RESTORE START ==========");
+    // Restore cart from localStorage
+    try {
+      const savedCart = localStorage.getItem("nexcart-cart");
 
+      if (savedCart) {
+        const parsedCart: unknown = JSON.parse(savedCart);
+
+        if (Array.isArray(parsedCart)) {
+          const validCart = parsedCart.filter(isCartItem);
+
+          store.dispatch(hydrateCart(validCart));
+        }
+      }
+    } catch (error: unknown) {
+      console.error("Cart restore failed:", error);
+      localStorage.removeItem("nexcart-cart");
+    }
+
+    // Save cart whenever Redux state changes
+    const saveCart = () => {
+      try {
+        const cartItems = store.getState().cart.items;
+
+        localStorage.setItem(
+          "nexcart-cart",
+          JSON.stringify(cartItems)
+        );
+      } catch (error: unknown) {
+        console.error("Cart save failed:", error);
+      }
+    };
+
+    // Save restored cart before subscribing
+    saveCart();
+
+    const unsubscribeCart = store.subscribe(saveCart);
+
+    // Restore Authentication
+    async function restoreAuthentication(): Promise<void> {
       store.dispatch(setAuthLoading(true));
 
       try {
         const accessToken = localStorage.getItem("accessToken");
 
-        // console.log("Access token exists:", Boolean(accessToken));
-
         if (!accessToken) {
-          console.log("No access token found.");
-
           if (!cancelled) {
             store.dispatch(logout());
           }
@@ -62,17 +128,9 @@ export default function StoreProvider({
           return;
         }
 
-        // console.log(
-        //   "Auth API URL:",
-        //   api.getUri({ url: "/auth/me", method: "get" })
-        // );
-
         const response = await api.get("/auth/me");
 
         if (cancelled) return;
-
-        // console.log("Auth response status:", response.status);
-        // console.log("Auth response data:", response.data);
 
         const user: unknown =
           response.data?.user ?? response.data;
@@ -83,14 +141,12 @@ export default function StoreProvider({
 
         store.dispatch(
           setCredentials({
-              id: user.id,
-    name: user.name ?? "",
-    email: user.email,
-    role: user.role,
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
           })
         );
-
-        // console.log("Authentication restored successfully.");
       } catch (error: unknown) {
         if (cancelled) return;
 
@@ -122,7 +178,6 @@ export default function StoreProvider({
       } finally {
         if (!cancelled) {
           store.dispatch(setAuthLoading(false));
-          // console.log("========== AUTH RESTORE END ==========");
         }
       }
     }
@@ -131,6 +186,7 @@ export default function StoreProvider({
 
     return () => {
       cancelled = true;
+      unsubscribeCart();
     };
   }, [store]);
 

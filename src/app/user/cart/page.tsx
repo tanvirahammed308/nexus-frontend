@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -35,6 +35,7 @@ export default function CartPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Calculate subtotal for all cart items
   const subtotal = useMemo(() => {
     return cartItems.reduce(
       (total, item) => total + item.price * item.quantity,
@@ -42,24 +43,28 @@ export default function CartPage() {
     );
   }, [cartItems]);
 
+  // Calculate total quantity for all cart items
   const totalItems = useMemo(() => {
     return cartItems.reduce((total, item) => total + item.quantity, 0);
   }, [cartItems]);
 
+  // Pagination calculations
   const totalPages = Math.ceil(cartItems.length / ITEMS_PER_PAGE);
 
+  // Keep page number valid without useEffect or extra setState
+  const safeCurrentPage = Math.min(
+    currentPage,
+    Math.max(1, totalPages)
+  );
+
   const displayedItems = useMemo(() => {
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
 
-    return cartItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [cartItems, currentPage]);
-
-  // Keep the current page valid after removing products.
-  useEffect(() => {
-    if (currentPage > Math.max(1, totalPages)) {
-      setCurrentPage(Math.max(1, totalPages));
-    }
-  }, [currentPage, totalPages]);
+    return cartItems.slice(
+      startIndex,
+      startIndex + ITEMS_PER_PAGE
+    );
+  }, [cartItems, safeCurrentPage]);
 
   const formatPrice = (price: number) => {
     return price.toLocaleString("en-BD");
@@ -80,7 +85,10 @@ export default function CartPage() {
     );
   };
 
-  const handleDecrease = (productId: string, quantity: number) => {
+  const handleDecrease = (
+    productId: string,
+    quantity: number
+  ) => {
     if (quantity <= 1) return;
 
     dispatch(
@@ -113,6 +121,7 @@ export default function CartPage() {
     return (
       <main className="min-h-screen bg-[#F5F8FC] px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl">
+          {/* Continue Shopping - Top Left */}
           <Link
             href="/products"
             className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#01A6E4] transition hover:text-[#028CC2]"
@@ -212,7 +221,7 @@ export default function CartPage() {
               </p>
             </div>
 
-            {/* Product Cards - Paginated */}
+            {/* Product Cards */}
             {displayedItems.map((item) => (
               <div
                 key={item.productId}
@@ -233,7 +242,10 @@ export default function CartPage() {
                         className="h-full w-full object-contain p-3 transition duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <FiPackage size={45} className="text-gray-300" />
+                      <FiPackage
+                        size={45}
+                        className="text-gray-300"
+                      />
                     )}
                   </Link>
 
@@ -284,7 +296,10 @@ export default function CartPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              handleDecrease(item.productId, item.quantity)
+                              handleDecrease(
+                                item.productId,
+                                item.quantity
+                              )
                             }
                             disabled={item.quantity <= 1}
                             className="flex h-9 w-10 items-center justify-center text-[#2B426A] transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -316,7 +331,9 @@ export default function CartPage() {
                       </div>
 
                       <div className="text-right">
-                        <p className="text-xs text-gray-500">Item Total</p>
+                        <p className="text-xs text-gray-500">
+                          Item Total
+                        </p>
 
                         <p className="mt-1 text-lg font-bold text-[#01A6E4]">
                           {formatPrice(item.price * item.quantity)}
@@ -333,8 +350,10 @@ export default function CartPage() {
               <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-gray-100 bg-white px-4 py-4 shadow-sm">
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((page) => page - 1)}
-                  disabled={currentPage === 1}
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
+                  disabled={safeCurrentPage === 1}
                   className="inline-flex h-9 items-center gap-1 rounded-lg border border-gray-200 px-3 text-sm font-medium text-[#2B426A] transition hover:border-[#01A6E4] hover:text-[#01A6E4] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <FiChevronLeft size={17} />
@@ -349,9 +368,11 @@ export default function CartPage() {
                       key={page}
                       type="button"
                       onClick={() => setCurrentPage(page)}
-                      aria-current={currentPage === page ? "page" : undefined}
+                      aria-current={
+                        safeCurrentPage === page ? "page" : undefined
+                      }
                       className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-3 text-sm font-semibold transition ${
-                        currentPage === page
+                        safeCurrentPage === page
                           ? "bg-[#01A6E4] text-white"
                           : "border border-gray-200 text-[#2B426A] hover:border-[#01A6E4] hover:text-[#01A6E4]"
                       }`}
@@ -363,8 +384,12 @@ export default function CartPage() {
 
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((page) => page + 1)}
-                  disabled={currentPage === totalPages}
+                  onClick={() =>
+                    setCurrentPage((page) =>
+                      Math.min(totalPages, page + 1)
+                    )
+                  }
+                  disabled={safeCurrentPage === totalPages}
                   className="inline-flex h-9 items-center gap-1 rounded-lg border border-gray-200 px-3 text-sm font-medium text-[#2B426A] transition hover:border-[#01A6E4] hover:text-[#01A6E4] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
@@ -377,11 +402,15 @@ export default function CartPage() {
             <p className="text-center text-xs text-gray-400">
               Showing{" "}
               {Math.min(
-                (currentPage - 1) * ITEMS_PER_PAGE + 1,
+                (safeCurrentPage - 1) * ITEMS_PER_PAGE + 1,
                 cartItems.length
               )}{" "}
-              - {Math.min(currentPage * ITEMS_PER_PAGE, cartItems.length)} of{" "}
-              {cartItems.length} products
+              -{" "}
+              {Math.min(
+                safeCurrentPage * ITEMS_PER_PAGE,
+                cartItems.length
+              )}{" "}
+              of {cartItems.length} products
             </p>
           </section>
 
@@ -413,7 +442,9 @@ export default function CartPage() {
 
                 <div className="border-t border-dashed border-gray-200 pt-4">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#2B426A]">Total</span>
+                    <span className="font-bold text-[#2B426A]">
+                      Total
+                    </span>
 
                     <span className="text-2xl font-bold text-[#01A6E4]">
                       {formatPrice(subtotal)}
