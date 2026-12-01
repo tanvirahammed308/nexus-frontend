@@ -1,7 +1,12 @@
 
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
@@ -75,6 +80,9 @@ function getErrorMessage(error: unknown): string {
     : fallbackMessage;
 }
 
+const CLEAR_LOGIN_FORM_EVENT = "clear-login-form";
+const CLEAR_LOGIN_FORM_FLAG = "clearLoginFormOnLogout";
+
 export default function LoginPage() {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
@@ -96,6 +104,43 @@ export default function LoginPage() {
 
   const alertTimerRef =
     useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Clear login form when user logs out.
+  useEffect(() => {
+    function clearLoginForm() {
+      setEmail("");
+      setPassword("");
+      setShowPassword(false);
+      setAlert(null);
+
+      if (alertTimerRef.current) {
+        clearTimeout(alertTimerRef.current);
+      }
+    }
+
+    // Handle logout when Login Page is already mounted.
+    window.addEventListener(
+      CLEAR_LOGIN_FORM_EVENT,
+      clearLoginForm
+    );
+
+    // Handle logout when Login Page mounts after logout.
+    const shouldClearForm = sessionStorage.getItem(
+      CLEAR_LOGIN_FORM_FLAG
+    );
+
+    if (shouldClearForm === "true") {
+      clearLoginForm();
+      sessionStorage.removeItem(CLEAR_LOGIN_FORM_FLAG);
+    }
+
+    return () => {
+      window.removeEventListener(
+        CLEAR_LOGIN_FORM_EVENT,
+        clearLoginForm
+      );
+    };
+  }, []);
 
   // Show alert and automatically close after 3 seconds.
   function showAlert(type: AlertType, message: string) {
@@ -201,16 +246,12 @@ export default function LoginPage() {
       );
 
       // 9. Show success alert.
-      showAlert(
-        "success",
-        "Login successful! Welcome back."
-      );
+      showAlert("success", "Login successful! Welcome back.");
 
       // 10. Redirect after 3 seconds.
       redirectTimerRef.current = setTimeout(() => {
         router.replace("/");
       }, 3000);
-
     } catch (error: unknown) {
       console.error("Login failed:", error);
 
@@ -219,7 +260,6 @@ export default function LoginPage() {
       localStorage.removeItem("accessToken");
 
       showAlert("error", getErrorMessage(error));
-
     } finally {
       setLoading(false);
     }
@@ -232,7 +272,6 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
-
       {/* Custom Alert */}
       {alert && (
         <Alert
@@ -249,7 +288,6 @@ export default function LoginPage() {
       )}
 
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-
         {/* Header */}
         <div className="mb-8 text-center">
           <h1 className="mb-2 text-3xl font-bold text-gray-900">
@@ -262,8 +300,11 @@ export default function LoginPage() {
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleLogin} className="space-y-5">
-
+        <form
+          onSubmit={handleLogin}
+          className="space-y-5"
+          autoComplete="off"
+        >
           {/* Email */}
           <div>
             <label
@@ -276,10 +317,11 @@ export default function LoginPage() {
             <input
               id="email"
               type="email"
+              name="login-email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="Enter your email"
-              autoComplete="email"
+              autoComplete="off"
               required
               disabled={loading}
               className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
@@ -299,10 +341,11 @@ export default function LoginPage() {
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
+                name="login-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Enter your password"
-                autoComplete="current-password"
+                autoComplete="new-password"
                 required
                 disabled={loading}
                 className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"

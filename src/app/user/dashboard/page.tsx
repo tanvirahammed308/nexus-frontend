@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -33,6 +32,11 @@ const navigation = [
     name: "My Orders",
     href: "/user/orders",
     icon: FiPackage,
+  },
+  {
+    name: "My Cart",
+    href: "/user/cart",
+    icon: FiShoppingCart,
   },
   {
     name: "My Profile",
@@ -96,17 +100,17 @@ export default function UserDashboardPage() {
 
   const firstName = user.name?.trim().split(" ")[0] || "Customer";
 
-  const initials = user.name
-    ?.trim()
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("") || "U";
+  const initials =
+    user.name
+      ?.trim()
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "U";
 
   return (
     <div className="min-h-screen bg-[#F5F8FC]">
-
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div
@@ -123,10 +127,7 @@ export default function UserDashboardPage() {
       >
         {/* Logo */}
         <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
-          <Link
-            href="/"
-            className="text-2xl font-bold tracking-wide"
-          >
+          <Link href="/" className="text-2xl font-bold tracking-wide">
             Nexa<span className="text-[#01A6E4]">Cart</span>
           </Link>
 
@@ -149,9 +150,8 @@ export default function UserDashboardPage() {
             <h3 className="truncate font-semibold">
               {user.name || "Customer"}
             </h3>
-            <p className="truncate text-xs text-gray-300">
-              {user.email}
-            </p>
+
+            <p className="truncate text-xs text-gray-300">{user.email}</p>
           </div>
         </div>
 
@@ -197,7 +197,6 @@ export default function UserDashboardPage() {
 
       {/* Main Content */}
       <main className="min-h-screen lg:ml-72">
-
         {/* Topbar */}
         <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-100 bg-white px-5 shadow-sm sm:px-8">
           <div className="flex items-center gap-3">
@@ -213,6 +212,7 @@ export default function UserDashboardPage() {
               <h1 className="text-lg font-bold text-[#2B426A] sm:text-xl">
                 My Dashboard
               </h1>
+
               <p className="hidden text-xs text-gray-500 sm:block">
                 Manage your account and orders
               </p>
@@ -229,23 +229,20 @@ export default function UserDashboardPage() {
 
         {/* Dashboard Body */}
         <div className="p-5 sm:p-8">
-
           {/* Welcome Section */}
           <div className="mb-8 overflow-hidden rounded-2xl bg-gradient-to-r from-[#2B426A] to-[#01A6E4] p-6 text-white shadow-lg sm:p-8">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div>
-                <p className="mb-2 text-sm text-blue-100">
-                  Welcome back!
-                </p>
+                <p className="mb-2 text-sm text-blue-100">Welcome back!</p>
 
                 <h2 className="text-2xl font-bold sm:text-3xl">
                   Hello, {firstName}!
                 </h2>
 
                 <p className="mt-3 max-w-lg text-sm leading-6 text-blue-50">
-                  Welcome to your NexaCart account. Manage your orders,
-                  update your profile, and explore your shopping activity
-                  from one place.
+                  Welcome to your NexaCart account. Manage your orders, update
+                  your profile, and explore your shopping activity from one
+                  place.
                 </p>
               </div>
 
@@ -262,7 +259,7 @@ export default function UserDashboardPage() {
             </h2>
 
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-
+              {/* My Orders */}
               <Link
                 href="/user/orders"
                 className="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
@@ -271,9 +268,7 @@ export default function UserDashboardPage() {
                   <FiPackage size={23} />
                 </div>
 
-                <h3 className="font-bold text-[#2B426A]">
-                  My Orders
-                </h3>
+                <h3 className="font-bold text-[#2B426A]">My Orders</h3>
 
                 <p className="mt-2 text-sm text-gray-500">
                   View and track your orders.
@@ -285,6 +280,28 @@ export default function UserDashboardPage() {
                 </div>
               </Link>
 
+              {/* Shopping Cart */}
+              <Link
+                href="/user/cart"
+                className="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#01A6E4]">
+                  <FiShoppingCart size={23} />
+                </div>
+
+                <h3 className="font-bold text-[#2B426A]">Shopping Cart</h3>
+
+                <p className="mt-2 text-sm text-gray-500">
+                  View your cart and manage your selected products.
+                </p>
+
+                <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-[#01A6E4]">
+                  View Cart
+                  <FiArrowRight className="transition group-hover:translate-x-1" />
+                </div>
+              </Link>
+
+              {/* My Profile */}
               <Link
                 href="/user/profile"
                 className="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
@@ -293,9 +310,7 @@ export default function UserDashboardPage() {
                   <FiUser size={23} />
                 </div>
 
-                <h3 className="font-bold text-[#2B426A]">
-                  My Profile
-                </h3>
+                <h3 className="font-bold text-[#2B426A]">My Profile</h3>
 
                 <p className="mt-2 text-sm text-gray-500">
                   Update your personal information.
@@ -307,6 +322,7 @@ export default function UserDashboardPage() {
                 </div>
               </Link>
 
+              {/* Address Book */}
               <Link
                 href="/user/addresses"
                 className="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
@@ -315,9 +331,7 @@ export default function UserDashboardPage() {
                   <FiMapPin size={23} />
                 </div>
 
-                <h3 className="font-bold text-[#2B426A]">
-                  Address Book
-                </h3>
+                <h3 className="font-bold text-[#2B426A]">Address Book</h3>
 
                 <p className="mt-2 text-sm text-gray-500">
                   Manage your delivery addresses.
@@ -329,6 +343,7 @@ export default function UserDashboardPage() {
                 </div>
               </Link>
 
+              {/* Wishlist */}
               <Link
                 href="/user/wishlist"
                 className="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
@@ -337,9 +352,7 @@ export default function UserDashboardPage() {
                   <FiHeart size={23} />
                 </div>
 
-                <h3 className="font-bold text-[#2B426A]">
-                  Wishlist
-                </h3>
+                <h3 className="font-bold text-[#2B426A]">Wishlist</h3>
 
                 <p className="mt-2 text-sm text-gray-500">
                   Find your favorite products.
@@ -350,13 +363,12 @@ export default function UserDashboardPage() {
                   <FiArrowRight className="transition group-hover:translate-x-1" />
                 </div>
               </Link>
-
             </div>
           </div>
 
           {/* Account Information */}
           <div className="grid gap-6 xl:grid-cols-2">
-
+            {/* Account Information Card */}
             <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
               <div className="mb-5 flex items-center justify-between">
                 <h2 className="font-bold text-[#2B426A]">
@@ -376,6 +388,7 @@ export default function UserDashboardPage() {
                   <p className="text-xs font-medium uppercase text-gray-400">
                     Full Name
                   </p>
+
                   <p className="mt-1 font-semibold text-gray-700">
                     {user.name || "Not provided"}
                   </p>
@@ -385,6 +398,7 @@ export default function UserDashboardPage() {
                   <p className="text-xs font-medium uppercase text-gray-400">
                     Email Address
                   </p>
+
                   <p className="mt-1 break-all font-semibold text-gray-700">
                     {user.email}
                   </p>
@@ -394,6 +408,7 @@ export default function UserDashboardPage() {
                   <p className="text-xs font-medium uppercase text-gray-400">
                     Account Role
                   </p>
+
                   <span className="mt-2 inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-600">
                     Customer
                   </span>
@@ -412,6 +427,7 @@ export default function UserDashboardPage() {
                   <h2 className="font-bold text-[#2B426A]">
                     Continue Shopping
                   </h2>
+
                   <p className="text-xs text-gray-500">
                     Discover products at NexaCart
                   </p>
@@ -419,8 +435,8 @@ export default function UserDashboardPage() {
               </div>
 
               <p className="text-sm leading-6 text-gray-500">
-                Explore our latest products and find something you love.
-                Your next favorite product might be waiting for you!
+                Explore our latest products and find something you love. Your
+                next favorite product might be waiting for you!
               </p>
 
               <Link
@@ -431,11 +447,7 @@ export default function UserDashboardPage() {
                 <FiArrowRight size={17} />
               </Link>
             </div>
-
           </div>
-
-          
-
         </div>
       </main>
     </div>

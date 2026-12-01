@@ -87,13 +87,20 @@ export default function Navbar() {
 
   // Logout
   function handleLogout() {
+    // Remove authentication token
     localStorage.removeItem("accessToken");
 
+    // Signal Login page to clear email and password
+    sessionStorage.setItem("clearLoginFormOnLogout", "true");
+
+    // Clear Redux authentication state
     dispatch(logout());
 
+    // Close dropdown and mobile menu
     setIsDropdownOpen(false);
     setIsMobileMenuOpen(false);
 
+    // Redirect to login page
     router.replace("/login");
   }
 
