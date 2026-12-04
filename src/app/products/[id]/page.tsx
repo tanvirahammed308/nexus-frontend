@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import {
   FiArrowLeft,
@@ -14,6 +14,7 @@ import {
   FiPlus,
   FiMinus,
   FiShoppingCart,
+  FiCreditCard,
 } from "react-icons/fi";
 
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
@@ -56,23 +57,15 @@ function ProductImage({
 
 export default function ProductDetailsPage() {
   const params = useParams<{ id: string }>();
-  
-useEffect(() => {
-  window.scrollTo({
-    top: 0,
-    left: 0,
-    behavior: "auto",
-  });
-}, []);
-  
+  const router = useRouter();
   const dispatch = useAppDispatch();
 
   const { products, isLoading, error } = useAppSelector(
-    (state) => state.products
+    (state) => state.products,
   );
 
   const product = products.find(
-    (item) => String(item.id) === String(params.id)
+    (item) => String(item.id) === String(params.id),
   );
 
   const [quantity, setQuantity] = useState(1);
@@ -83,38 +76,59 @@ useEffect(() => {
   } | null>(null);
 
   useEffect(() => {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: "auto",
+    });
+  }, []);
+
+  useEffect(() => {
     if (products.length === 0) {
       void dispatch(fetchProducts());
     }
   }, [dispatch, products.length]);
 
+  // Currency formatter
   const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("en-BD", {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: "USD",
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(price);
   };
 
+  // Calculate total price whenever quantity changes
+  const totalPrice = product ? product.price * quantity : 0;
+
+  // Increase quantity
   const handleIncrease = () => {
     if (!product || quantity >= product.stock) return;
 
-    setQuantity((previous) => Math.min(previous + 1, product.stock));
+    setQuantity((previous) =>
+      Math.min(previous + 1, product.stock),
+    );
+
     setAlert(null);
   };
 
+  // Decrease quantity
   const handleDecrease = () => {
     setQuantity((previous) => Math.max(1, previous - 1));
+
     setAlert(null);
   };
 
-  const handleAddToCart = () => {
+  // Validate purchase
+  const validatePurchase = () => {
     if (!product || product.stock <= 0) {
       setAlert({
         type: "error",
         message: "This product is currently out of stock.",
       });
-      return;
+
+      return false;
     }
 
     if (quantity > product.stock) {
@@ -125,8 +139,15 @@ useEffect(() => {
         message: "Requested quantity exceeds available stock.",
       });
 
-      return;
+      return false;
     }
+
+    return true;
+  };
+
+  // Add to Cart
+  const handleAddToCart = () => {
+    if (!validatePurchase() || !product) return;
 
     dispatch(
       addToCart({
@@ -136,13 +157,26 @@ useEffect(() => {
         price: product.price,
         stock: product.stock,
         quantity,
-      })
+      }),
     );
 
     setAlert({
       type: "success",
       message: `${product.name} added to cart successfully!`,
     });
+  };
+
+  // Buy Now
+  const handleBuyNow = () => {
+    if (!validatePurchase() || !product) return;
+
+    const checkoutParams = new URLSearchParams({
+      buyNow: "true",
+      productId: String(product.id),
+      quantity: String(quantity),
+    });
+
+    router.push(`/checkout?${checkoutParams.toString()}`);
   };
 
   // Loading State
@@ -211,6 +245,7 @@ useEffect(() => {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
+
         {/* Custom Alert */}
         {alert && (
           <div className="mb-6">
@@ -233,6 +268,7 @@ useEffect(() => {
 
         {/* Product Details */}
         <div className="grid gap-8 rounded-2xl bg-white p-5 shadow-sm sm:p-8 md:grid-cols-2 md:gap-12">
+
           {/* Product Image */}
           <div className="relative min-h-[300px] overflow-hidden rounded-xl bg-gray-50 sm:min-h-[420px]">
             <ProductImage
@@ -243,6 +279,7 @@ useEffect(() => {
 
           {/* Product Information */}
           <div className="flex flex-col justify-center">
+
             {/* Stock Status */}
             <div className="mb-4">
               <span
@@ -261,10 +298,16 @@ useEffect(() => {
               {product.name}
             </h1>
 
-            {/* Product Price */}
-            <p className="mt-5 text-3xl font-bold text-[#01A6E4]">
-              {formatPrice(product.price)}
-            </p>
+            {/* Unit Price */}
+            <div className="mt-5">
+              <p className="text-sm font-medium text-gray-500">
+                Unit Price
+              </p>
+
+              <p className="mt-1 text-xl font-semibold text-[#2B426A]">
+                {formatPrice(product.price)}
+              </p>
+            </div>
 
             <div className="my-6 border-t border-gray-100" />
 
@@ -282,7 +325,9 @@ useEffect(() => {
             {/* Availability */}
             <div className="mt-6 rounded-lg bg-gray-50 p-4">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-gray-600">Availability</span>
+                <span className="text-gray-600">
+                  Availability
+                </span>
 
                 <span
                   className={`text-right font-semibold ${
@@ -331,16 +376,58 @@ useEffect(() => {
               </div>
             )}
 
-            {/* Add to Cart */}
-            <div className="mt-8">
+            {/* Dynamic Price Summary */}
+            <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50/60 p-5">
+              <h2 className="mb-4 font-semibold text-[#2B426A]">
+                Order Summary
+              </h2>
+
+              <div className="flex items-center justify-between gap-3 text-sm text-gray-600">
+                <span>
+                  {formatPrice(product.price)} × {quantity}
+                </span>
+
+                <span className="font-medium text-[#2B426A]">
+                  {formatPrice(totalPrice)}
+                </span>
+              </div>
+
+              <div className="my-4 border-t border-blue-100" />
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold text-[#2B426A]">
+                  Total Price
+                </span>
+
+                <span className="text-2xl font-bold text-[#01A6E4]">
+                  {formatPrice(totalPrice)}
+                </span>
+              </div>
+            </div>
+
+            {/* Purchase Buttons */}
+            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+              {/* Add to Cart */}
               <button
                 type="button"
                 onClick={handleAddToCart}
                 disabled={!inStock}
-                className="inline-flex w-full items-center justify-center gap-3 rounded-lg bg-[#01A6E4] px-6 py-4 font-semibold text-white transition hover:bg-[#028ac0] disabled:cursor-not-allowed disabled:bg-gray-300 sm:w-auto"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[#01A6E4] bg-white px-5 py-4 font-semibold text-[#01A6E4] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400"
               >
                 <FiShoppingCart size={20} />
-                {inStock ? "Add to Cart" : "Out of Stock"}
+                Add to Cart
+              </button>
+
+              {/* Buy Now */}
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={!inStock}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#01A6E4] px-5 py-4 font-semibold text-white transition hover:bg-[#028ac0] disabled:cursor-not-allowed disabled:bg-gray-300"
+              >
+                <FiCreditCard size={20} />
+                Buy Now
               </button>
             </div>
 
@@ -365,6 +452,7 @@ useEffect(() => {
                 Continue Shopping
               </Link>
             </div>
+
           </div>
         </div>
       </div>
