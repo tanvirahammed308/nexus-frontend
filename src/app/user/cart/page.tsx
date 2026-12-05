@@ -26,7 +26,16 @@ import {
   clearCart,
 } from "@/lib/features/cart/cartSlice";
 
+import Alert from "@/components/ui/Alert";
+
 const ITEMS_PER_PAGE = 4;
+
+type AlertVariant = "success" | "error" | "warning" | "info";
+
+interface AlertState {
+  type: AlertVariant;
+  message: string;
+}
 
 export default function CartPage() {
   const dispatch = useAppDispatch();
@@ -34,8 +43,9 @@ export default function CartPage() {
   const cartItems = useAppSelector((state) => state.cart.items);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [alert, setAlert] = useState<AlertState | null>(null);
 
-  // Calculate subtotal for all cart items
+  // Calculate subtotal
   const subtotal = useMemo(() => {
     return cartItems.reduce(
       (total, item) => total + item.price * item.quantity,
@@ -43,15 +53,17 @@ export default function CartPage() {
     );
   }, [cartItems]);
 
-  // Calculate total quantity for all cart items
+  // Calculate total quantity
   const totalItems = useMemo(() => {
-    return cartItems.reduce((total, item) => total + item.quantity, 0);
+    return cartItems.reduce(
+      (total, item) => total + item.quantity,
+      0
+    );
   }, [cartItems]);
 
-  // Pagination calculations
+  // Pagination
   const totalPages = Math.ceil(cartItems.length / ITEMS_PER_PAGE);
 
-  // Keep page number valid without useEffect or extra setState
   const safeCurrentPage = Math.min(
     currentPage,
     Math.max(1, totalPages)
@@ -66,16 +78,24 @@ export default function CartPage() {
     );
   }, [cartItems, safeCurrentPage]);
 
+  // Format price
   const formatPrice = (price: number) => {
-    return price.toLocaleString("en-BD");
+    return price.toLocaleString("en-US");
   };
 
+  // Increase quantity
   const handleIncrease = (
     productId: string,
     quantity: number,
     stock: number
   ) => {
-    if (quantity >= stock) return;
+    if (quantity >= stock) {
+      setAlert({
+        type: "warning",
+        message: "You cannot add more than the available stock.",
+      });
+      return;
+    }
 
     dispatch(
       updateCartQuantity({
@@ -85,6 +105,7 @@ export default function CartPage() {
     );
   };
 
+  // Decrease quantity
   const handleDecrease = (
     productId: string,
     quantity: number
@@ -99,29 +120,43 @@ export default function CartPage() {
     );
   };
 
+  // Remove individual product
   const handleRemove = (productId: string) => {
     dispatch(removeFromCart(productId));
+
+    setAlert({
+      type: "success",
+      message: "Product removed from your cart successfully.",
+    });
   };
 
+  // Clear entire cart
   const handleClearCart = () => {
     if (cartItems.length === 0) return;
 
-    const confirmed = window.confirm(
-      "Are you sure you want to remove all products from your cart?"
-    );
+    dispatch(clearCart());
+    setCurrentPage(1);
 
-    if (confirmed) {
-      dispatch(clearCart());
-      setCurrentPage(1);
-    }
+    setAlert({
+      type: "success",
+      message: "All products have been removed from your cart!",
+    });
   };
 
   // Empty Cart
   if (cartItems.length === 0) {
     return (
       <main className="min-h-screen bg-[#F5F8FC] px-4 py-12 sm:px-6 lg:px-8">
+        {alert && (
+          <Alert
+            type={alert.type}
+            message={alert.message}
+            onClose={() => setAlert(null)}
+          />
+        )}
+
         <div className="mx-auto max-w-4xl">
-          {/* Continue Shopping - Top Left */}
+          {/* Continue Shopping */}
           <Link
             href="/products"
             className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#01A6E4] transition hover:text-[#028CC2]"
@@ -160,8 +195,16 @@ export default function CartPage() {
 
   return (
     <main className="min-h-screen bg-[#F5F8FC] px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      {alert && (
+        <Alert
+          type={alert.type}
+          message={alert.message}
+          onClose={() => setAlert(null)}
+        />
+      )}
+
       <div className="mx-auto max-w-7xl">
-        {/* Continue Shopping - Top Left */}
+        {/* Continue Shopping */}
         <div className="mb-6">
           <Link
             href="/products"
