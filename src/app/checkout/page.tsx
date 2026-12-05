@@ -4,7 +4,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import axios from "axios";
+
 import {
   FiArrowLeft,
   FiCreditCard,
@@ -19,7 +21,6 @@ import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { fetchProducts } from "@/lib/features/products/productSlice";
 import { fetchAddresses } from "@/lib/features/addresses/addressSlice";
 
-import type { Product } from "@/types/product";
 import type { CartItem } from "@/types/cart";
 import type { Address } from "@/types/address";
 
@@ -70,6 +71,10 @@ const getErrorMessage = (error: unknown): string => {
     return message ?? error.message ?? "Checkout failed.";
   }
 
+  if (error instanceof Error) {
+    return error.message;
+  }
+
   return "Something went wrong. Please try again.";
 };
 
@@ -93,37 +98,29 @@ function CheckoutContent() {
     error: addressesError,
   } = useAppSelector((state) => state.addresses);
 
-  const cartItems = useAppSelector(
-    (state) => state.cart.items,
-  );
+  const cartItems = useAppSelector((state) => state.cart.items);
 
-  const [selectedAddressId, setSelectedAddressId] =
-    useState<string>("");
-
-  const [checkoutLoading, setCheckoutLoading] =
-    useState(false);
-
+  const [selectedAddressId, setSelectedAddressId] = useState("");
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Buy Now query parameters
   const isBuyNow = searchParams.get("buyNow") === "true";
 
-  const buyNowProductId = Number(
-    searchParams.get("productId"),
-  );
+  const buyNowProductId = Number(searchParams.get("productId"));
 
   const buyNowQuantity = Number(
     searchParams.get("quantity") ?? "1",
   );
 
-  // Protect checkout from unauthenticated users
+  // Redirect unauthenticated users.
   useEffect(() => {
     if (!authLoading && !user) {
       router.replace("/login?redirect=%2Fcheckout");
     }
   }, [authLoading, user, router]);
 
-  // Load products and addresses
+  // Load products and addresses.
   useEffect(() => {
     if (!user) return;
 
@@ -136,7 +133,7 @@ function CheckoutContent() {
     }
   }, [dispatch, user, products.length, addresses.length]);
 
-  // Find the selected shipping address
+  // Find selected shipping address.
   const selectedAddress = useMemo(() => {
     if (selectedAddressId) {
       const selected = addresses.find(
@@ -153,7 +150,7 @@ function CheckoutContent() {
     );
   }, [addresses, selectedAddressId]);
 
-  // Prepare checkout items from Redux cart or Buy Now product
+  // Prepare checkout items.
   const checkoutItems = useMemo<CheckoutItem[]>(() => {
     if (isBuyNow) {
       if (
@@ -210,11 +207,12 @@ function CheckoutContent() {
   );
 
   const isLoading =
-    authLoading ||
-    productsLoading ||
-    addressesLoading;
+    authLoading || productsLoading || addressesLoading;
 
+  // Create Stripe Checkout session.
   const handleCheckout = async () => {
+    if (checkoutLoading) return;
+
     setError(null);
 
     if (!user) {
@@ -277,12 +275,24 @@ function CheckoutContent() {
         },
       );
 
-      if (!response.data.checkoutUrl) {
-        throw new Error("Stripe checkout URL was not returned.");
+      const { checkoutUrl, sessionId } = response.data;
+
+      if (!checkoutUrl || !sessionId) {
+        throw new Error(
+          "Stripe checkout URL or session ID was not returned.",
+        );
       }
 
-      // Redirect to Stripe-hosted Checkout
-      window.location.assign(response.data.checkoutUrl);
+      // Save the checkout source for this exact Stripe session.
+      const checkoutSource = isBuyNow ? "buyNow" : "cart";
+
+      localStorage.setItem(
+        `nexcart_checkout_source_${sessionId}`,
+        checkoutSource,
+      );
+
+      // Redirect to Stripe.
+      window.location.assign(checkoutUrl);
     } catch (checkoutError: unknown) {
       setError(getErrorMessage(checkoutError));
       setCheckoutLoading(false);
@@ -305,16 +315,19 @@ function CheckoutContent() {
     );
   }
 
-  if (isBuyNow && !checkoutItems.length) {
+  if (isBuyNow && checkoutItems.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
         <FiPackage className="mx-auto mb-4 text-5xl text-gray-400" />
+
         <h2 className="text-2xl font-bold text-[#2B426A]">
           Product not found
         </h2>
+
         <p className="mt-2 text-gray-500">
           This product may no longer be available.
         </p>
+
         <Link
           href="/products"
           className="mt-6 inline-flex rounded-lg bg-[#01A6E4] px-6 py-3 font-semibold text-white transition hover:bg-[#028cc1]"
@@ -329,12 +342,15 @@ function CheckoutContent() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
         <FiPackage className="mx-auto mb-4 text-5xl text-gray-400" />
+
         <h2 className="text-2xl font-bold text-[#2B426A]">
           Your cart is empty
         </h2>
+
         <p className="mt-2 text-gray-500">
           Add some products to your cart before checkout.
         </p>
+
         <Link
           href="/products"
           className="mt-6 inline-flex rounded-lg bg-[#01A6E4] px-6 py-3 font-semibold text-white transition hover:bg-[#028cc1]"
@@ -382,6 +398,7 @@ function CheckoutContent() {
                     <h2 className="text-lg font-bold text-[#2B426A]">
                       Shipping Address
                     </h2>
+
                     <p className="text-sm text-gray-500">
                       Choose where your order will be delivered.
                     </p>
@@ -488,6 +505,7 @@ function CheckoutContent() {
                   <h2 className="text-lg font-bold text-[#2B426A]">
                     Order Items
                   </h2>
+
                   <p className="text-sm text-gray-500">
                     {totalItems} item(s) in your order
                   </p>
@@ -502,11 +520,13 @@ function CheckoutContent() {
                   >
                     <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100">
                       {item.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <Image
                           src={item.image}
                           alt={item.name}
+                          width={80}
+                          height={80}
                           className="h-full w-full object-cover"
+                          unoptimized
                         />
                       ) : (
                         <FiPackage className="text-2xl text-gray-400" />
@@ -545,6 +565,7 @@ function CheckoutContent() {
             <div className="space-y-4 text-sm">
               <div className="flex justify-between text-gray-600">
                 <span>Subtotal ({totalItems} items)</span>
+
                 <span className="font-medium text-gray-900">
                   {formatPrice(subtotal)}
                 </span>
@@ -552,6 +573,7 @@ function CheckoutContent() {
 
               <div className="flex justify-between text-gray-600">
                 <span>Shipping</span>
+
                 <span className="font-medium text-green-600">
                   Free
                 </span>
