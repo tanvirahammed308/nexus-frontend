@@ -1,31 +1,35 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { FiPackage, FiEye, FiShoppingBag, FiArrowLeft } from "react-icons/fi";
+import {
+  FiPackage,
+  FiEye,
+  FiShoppingBag,
+  FiArrowLeft,
+  FiChevronLeft,
+  FiChevronRight,
+} from "react-icons/fi";
 
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { fetchMyOrders } from "@/lib/features/orders/orderSlice";
 import AuthGuard from "@/components/auth/AuthGuard";
 
+const ITEMS_PER_PAGE = 5;
+
 const getStatusStyle = (status: string): string => {
   switch (status.toLowerCase()) {
     case "pending":
       return "bg-yellow-100 text-yellow-700";
-
     case "processing":
       return "bg-blue-100 text-blue-700";
-
     case "shipped":
       return "bg-purple-100 text-purple-700";
-
     case "delivered":
       return "bg-green-100 text-green-700";
-
     case "cancelled":
       return "bg-red-100 text-red-700";
-
     default:
       return "bg-gray-100 text-gray-700";
   }
@@ -38,29 +42,61 @@ export default function MyOrdersPage() {
     (state) => state.orders,
   );
 
+  const [currentPage, setCurrentPage] = useState(1);
+
   useEffect(() => {
     dispatch(fetchMyOrders());
   }, [dispatch]);
 
+  const totalPages = Math.ceil(orders.length / ITEMS_PER_PAGE);
+
+  const currentOrders = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+
+    return orders.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [orders, currentPage]);
+
   const handleRetry = () => {
     dispatch(fetchMyOrders());
   };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const startItem =
+    orders.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+
+  const endItem = Math.min(
+    currentPage * ITEMS_PER_PAGE,
+    orders.length,
+  );
 
   return (
     <AuthGuard>
       <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           {/* Header */}
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <div>
+          <div className="mb-8">
+            <div className="mb-8 flex flex-wrap justify-between gap-3">
               <Link
                 href="/user/dashboard"
-                className="mb-3 inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#01A6E4]"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#01A6E4] px-5 py-3 text-sm font-semibold text-[#01A6E4] transition hover:bg-[#01A6E4] hover:text-white"
               >
                 <FiArrowLeft />
                 Back to Dashboard
               </Link>
 
+              <Link
+                href="/products"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#01A6E4] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#008FC5]"
+              >
+                <FiShoppingBag />
+                Continue Shopping
+              </Link>
+            </div>
+
+            <div>
               <h1 className="text-2xl font-bold text-[#2B426A] sm:text-3xl">
                 My Orders
               </h1>
@@ -69,14 +105,6 @@ export default function MyOrdersPage() {
                 Track and manage your orders.
               </p>
             </div>
-
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#01A6E4] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#008FC5]"
-            >
-              <FiShoppingBag />
-              Continue Shopping
-            </Link>
           </div>
 
           {/* Loading */}
@@ -168,7 +196,7 @@ export default function MyOrdersPage() {
                   </thead>
 
                   <tbody className="divide-y divide-gray-100">
-                    {orders.map((order) => (
+                    {currentOrders.map((order) => (
                       <tr
                         key={order.id}
                         className="transition hover:bg-gray-50"
@@ -189,7 +217,7 @@ export default function MyOrdersPage() {
                         </td>
 
                         <td className="px-6 py-5 font-semibold text-gray-700">
-                          ৳{order.total.toLocaleString("en-BD")}
+                          ${order.total.toLocaleString("en-BD")}
                         </td>
 
                         <td className="px-6 py-5">
@@ -216,6 +244,73 @@ export default function MyOrdersPage() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex flex-col items-center justify-between gap-4 border-t border-gray-100 px-6 py-5 sm:flex-row">
+                  <p className="text-sm text-gray-500">
+                    Showing{" "}
+                    <span className="font-semibold text-[#2B426A]">
+                      {startItem}-{endItem}
+                    </span>{" "}
+                    of{" "}
+                    <span className="font-semibold text-[#2B426A]">
+                      {orders.length}
+                    </span>{" "}
+                    orders
+                  </p>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {/* Previous */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePageChange(currentPage - 1)
+                      }
+                      disabled={currentPage === 1}
+                      className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 transition hover:border-[#01A6E4] hover:text-[#01A6E4] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <FiChevronLeft />
+                      <span>Previous</span>
+                    </button>
+
+                    {/* Page Numbers */}
+                    {Array.from(
+                      { length: totalPages },
+                      (_, index) => index + 1,
+                    ).map((page) => (
+                      <button
+                        key={page}
+                        type="button"
+                        onClick={() => handlePageChange(page)}
+                        aria-current={
+                          currentPage === page ? "page" : undefined
+                        }
+                        className={`h-9 min-w-9 rounded-lg px-3 text-sm font-semibold transition ${
+                          currentPage === page
+                            ? "bg-[#01A6E4] text-white"
+                            : "border border-gray-200 text-gray-600 hover:border-[#01A6E4] hover:text-[#01A6E4]"
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+
+                    {/* Next */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePageChange(currentPage + 1)
+                      }
+                      disabled={currentPage === totalPages}
+                      className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 transition hover:border-[#01A6E4] hover:text-[#01A6E4] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <span>Next</span>
+                      <FiChevronRight />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

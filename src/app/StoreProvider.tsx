@@ -26,14 +26,20 @@ function isAuthUser(value: unknown): value is AuthUser {
     return false;
   }
 
-  if (!("id" in value) || !("name" in value) || !("email" in value)) {
+  if (
+    !("id" in value) ||
+    !("name" in value) ||
+    !("email" in value) ||
+    !("role" in value)
+  ) {
     return false;
   }
 
   return (
     (typeof value.id === "string" || typeof value.id === "number") &&
     typeof value.name === "string" &&
-    typeof value.email === "string"
+    typeof value.email === "string" &&
+    (value.role === "USER" || value.role === "ADMIN")
   );
 }
 
@@ -59,6 +65,7 @@ function isCartItem(value: unknown): value is CartItem {
     (typeof value.image === "string" || value.image === null) &&
     typeof value.price === "number" &&
     Number.isFinite(value.price) &&
+    value.price >= 0 &&
     typeof value.quantity === "number" &&
     Number.isInteger(value.quantity) &&
     value.quantity >= 1 &&
@@ -76,7 +83,7 @@ export default function StoreProvider({
   useEffect(() => {
     let cancelled = false;
 
-    // Restore cart from localStorage
+    // Restore cart from localStorage.
     try {
       const savedCart = localStorage.getItem("nexcart-cart");
 
@@ -94,7 +101,7 @@ export default function StoreProvider({
       localStorage.removeItem("nexcart-cart");
     }
 
-    // Save cart whenever Redux state changes
+    // Save cart changes.
     const saveCart = () => {
       try {
         const cartItems = store.getState().cart.items;
@@ -108,12 +115,11 @@ export default function StoreProvider({
       }
     };
 
-    // Save restored cart before subscribing
     saveCart();
 
     const unsubscribeCart = store.subscribe(saveCart);
 
-    // Restore Authentication
+    // Restore authentication.
     async function restoreAuthentication(): Promise<void> {
       store.dispatch(setAuthLoading(true));
 
@@ -136,7 +142,9 @@ export default function StoreProvider({
           response.data?.user ?? response.data;
 
         if (!isAuthUser(user)) {
-          throw new Error("Invalid user data received from /auth/me");
+          throw new Error(
+            "Invalid user data received from /auth/me"
+          );
         }
 
         store.dispatch(
