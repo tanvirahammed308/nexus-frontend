@@ -418,7 +418,7 @@ function AdminOrdersContent() {
                     {/* Total */}
                     <td className="px-6 py-4">
                       <span className="font-semibold text-[#2B426A]">
-                        ৳{Number(order.total).toLocaleString("en-BD")}
+                        ${Number(order.total).toLocaleString("en-BD")}
                       </span>
                     </td>
 

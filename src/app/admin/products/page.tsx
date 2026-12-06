@@ -16,6 +16,7 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiArrowLeft,
+  FiSearch,
 } from "react-icons/fi";
 
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
@@ -87,6 +88,9 @@ function ProductsPageContent() {
     useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Search state
+  const [searchTerm, setSearchTerm] = useState("");
+
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
@@ -97,11 +101,36 @@ function ProductsPageContent() {
     void dispatch(fetchProducts());
   }, [dispatch]);
 
+  // -------------------- Search Products --------------------
+
+  const filteredProducts = useMemo(() => {
+    const searchValue = searchTerm.trim().toLowerCase();
+
+    if (!searchValue) {
+      return products;
+    }
+
+    return products.filter((product) => {
+      const searchableValues = [
+        product.name,
+        product.description,
+        String(product.price),
+        String(product.stock),
+      ];
+
+      return searchableValues.some((value) =>
+        String(value ?? "")
+          .toLowerCase()
+          .includes(searchValue)
+      );
+    });
+  }, [products, searchTerm]);
+
   // -------------------- Pagination --------------------
 
   const totalPages = Math.max(
     1,
-    Math.ceil(products.length / itemsPerPage)
+    Math.ceil(filteredProducts.length / itemsPerPage)
   );
 
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -109,26 +138,38 @@ function ProductsPageContent() {
   const paginatedProducts = useMemo(() => {
     const startIndex = (safeCurrentPage - 1) * itemsPerPage;
 
-    return products.slice(
+    return filteredProducts.slice(
       startIndex,
       startIndex + itemsPerPage
     );
-  }, [products, safeCurrentPage, itemsPerPage]);
+  }, [filteredProducts, safeCurrentPage, itemsPerPage]);
 
   const startItem =
-    products.length === 0
+    filteredProducts.length === 0
       ? 0
       : (safeCurrentPage - 1) * itemsPerPage + 1;
 
   const endItem = Math.min(
     safeCurrentPage * itemsPerPage,
-    products.length
+    filteredProducts.length
   );
 
   const pageNumbers = useMemo(
     () => Array.from({ length: totalPages }, (_, index) => index + 1),
     [totalPages]
   );
+
+  // -------------------- Search Handler --------------------
+
+  function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
+    setSearchTerm(event.target.value);
+    setCurrentPage(1);
+  }
+
+  function handleClearSearch() {
+    setSearchTerm("");
+    setCurrentPage(1);
+  }
 
   // -------------------- Add Product --------------------
 
@@ -338,34 +379,67 @@ function ProductsPageContent() {
       <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
 
         {/* Table Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
+        <div className="flex flex-col gap-4 border-b p-5 lg:flex-row lg:items-center lg:justify-between">
+
           <div>
             <h2 className="text-lg font-semibold text-[#2B426A]">
               All Products
             </h2>
 
             <p className="mt-1 text-xs text-gray-500">
-              Showing {startItem}-{endItem} of {products.length} products
+              Showing {startItem}-{endItem} of {filteredProducts.length} products
             </p>
           </div>
 
-          {/* Items Per Page */}
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <label htmlFor="itemsPerPage">
-              Show:
-            </label>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
 
-            <select
-              id="itemsPerPage"
-              value={itemsPerPage}
-              onChange={handleItemsPerPageChange}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-2 outline-none focus:border-[#01A6E4]"
-            >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-            </select>
+            {/* Search Input */}
+            <div className="relative w-full sm:w-72">
+              <FiSearch
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              />
+
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={handleSearchChange}
+                placeholder="Search products..."
+                aria-label="Search products"
+                className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-10 text-sm outline-none transition focus:border-[#01A6E4] focus:ring-2 focus:ring-sky-100"
+              />
+
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-red-500"
+                >
+                  <FiX size={18} />
+                </button>
+              )}
+            </div>
+
+            {/* Items Per Page */}
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <label htmlFor="itemsPerPage">
+                Show:
+              </label>
+
+              <select
+                id="itemsPerPage"
+                value={itemsPerPage}
+                onChange={handleItemsPerPageChange}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-2 outline-none focus:border-[#01A6E4]"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+
           </div>
         </div>
 
@@ -375,6 +449,7 @@ function ProductsPageContent() {
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#01A6E4]" />
           </div>
         ) : products.length === 0 ? (
+
           /* Empty State */
           <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-gray-500">
             <FiPackage size={40} />
@@ -389,6 +464,30 @@ function ProductsPageContent() {
               Add your first product
             </button>
           </div>
+
+        ) : filteredProducts.length === 0 ? (
+
+          /* Search Empty State */
+          <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-4 text-center text-gray-500">
+            <FiSearch size={40} />
+
+            <h3 className="text-lg font-semibold text-[#2B426A]">
+              No matching products found
+            </h3>
+
+            <p className="text-sm">
+              No products match &quot;{searchTerm}&quot;.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="rounded-lg bg-[#01A6E4] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#2B426A]"
+            >
+              Clear Search
+            </button>
+          </div>
+
         ) : (
           <>
             {/* Table */}
@@ -503,7 +602,7 @@ function ProductsPageContent() {
                 </span>{" "}
                 of{" "}
                 <span className="font-semibold text-[#2B426A]">
-                  {products.length}
+                  {filteredProducts.length}
                 </span>{" "}
                 products
               </p>
