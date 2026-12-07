@@ -38,7 +38,7 @@ export default function FeaturedProducts() {
   // -------------------- UI --------------------
 
   return (
-    <section className="relative overflow-hidden bg-[#F8FAFD] py-16 md:py-24">
+    <section className="relative overflow-hidden bg-[#F8FAFD] ">
       {/* Background Decoration */}
       <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#01A6E4]/5 blur-3xl" />
 

@@ -1,54 +1,66 @@
 
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "motion/react";
+import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 
 import {
   FaShoppingBag,
   FaUser,
   FaBars,
   FaSignOutAlt,
-  FaTimes,
   FaTachometerAlt,
+  FaTimes,
+  FaSearch,
 } from "react-icons/fa";
 
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { logout } from "@/lib/features/auth/authSlice";
 
+const navLinks = [
+  { name: "Home", href: "/" },
+  { name: "Products", href: "/products" },
+  { name: "Contact", href: "/contact" },
+  { name: "About Us", href: "/about" },
+];
+
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
-
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const { user, isAuthenticated, isLoading } = useAppSelector(
     (state) => state.auth
   );
 
-  // Navigation links
-  const navLinks = [
-    { name: "Home", href: "/" },
-    { name: "Cart", href: "/cart" },
-    { name: "Orders", href: "/user/orders" },
-  ];
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Dashboard URL based on user role
-  const dashboardUrl =
-    user?.role === "ADMIN"
-      ? "/admin/dashboard"
-      : "/user/dashboard";
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Close dropdown and mobile menu when clicking outside
+  const isAdmin = user?.role === "ADMIN";
+
+  const dashboardLink = isAdmin
+    ? "/admin/dashboard"
+    : "/user/dashboard";
+
+  const isActive = (href: string) => {
+    if (href === "/") {
+      return pathname === "/";
+    }
+
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  // Close menus when clicking outside
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
 
       if (
@@ -60,11 +72,13 @@ export default function Navbar() {
 
       if (
         mobileMenuRef.current &&
-        !mobileMenuRef.current.contains(target)
+        !mobileMenuRef.current.contains(target) &&
+        mobileMenuButtonRef.current &&
+        !mobileMenuButtonRef.current.contains(target)
       ) {
         setIsMobileMenuOpen(false);
       }
-    }
+    };
 
     document.addEventListener("mousedown", handleClickOutside);
 
@@ -73,215 +87,329 @@ export default function Navbar() {
     };
   }, []);
 
-  // Handle user icon / username click
-  function handleAuthClick() {
-    if (isLoading) return;
-
-    if (isAuthenticated && user) {
-      setIsDropdownOpen((prev) => !prev);
-      return;
-    }
-
-    router.push("/login");
-  }
-
-  // Logout
-  function handleLogout() {
-    // Remove authentication token
-    localStorage.removeItem("accessToken");
-
-    // Signal Login page to clear email and password
-    sessionStorage.setItem("clearLoginFormOnLogout", "true");
-
-    // Clear Redux authentication state
-    dispatch(logout());
-
-    // Close dropdown and mobile menu
+  const closeMenus = () => {
     setIsDropdownOpen(false);
     setIsMobileMenuOpen(false);
+  };
 
-    // Redirect to login page
+  const handleLogout = () => {
+    localStorage.removeItem("accessToken");
+    sessionStorage.setItem("clearLoginFormOnLogout", "true");
+
+    dispatch(logout());
+    closeMenus();
+
     router.replace("/login");
-  }
+  };
 
-  // Close mobile menu
-  function closeMobileMenu() {
-    setIsMobileMenuOpen(false);
-  }
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const query = searchQuery.trim();
+
+    if (!query) return;
+
+    closeMenus();
+    router.push(`/products?search=${encodeURIComponent(query)}`);
+    setSearchQuery("");
+  };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#01A6E4]/20 bg-white/95 backdrop-blur-md">
-      <nav className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-3 py-3 sm:px-5 sm:py-4">
-
-        {/* Logo */}
-        <Link
-          href="/"
-          aria-label="NexaCart home"
-          onClick={closeMobileMenu}
-          className="relative block h-12 w-36 shrink-0 sm:h-14 sm:w-44 lg:h-16 lg:w-52"
-        >
-          <Image
-            src="/images/logo.jpg"
-            alt="NexaCart Logo"
-            fill
-            priority
-            sizes="(max-width: 640px) 144px, (max-width: 1024px) 176px, 208px"
-            className="object-contain object-left"
-          />
-        </Link>
-
-        {/* Desktop Navigation */}
-        <div className="hidden items-center gap-5 text-sm font-semibold md:flex lg:gap-7 lg:text-base">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-[#2B426A] transition-colors hover:text-[#01A6E4]"
-            >
-              {link.name}
-            </Link>
-          ))}
+    <>
+      <header className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white/95 shadow-sm backdrop-blur-md">
+        {/* Announcement Bar */}
+        <div className="bg-[#2B426A] px-4 py-2 text-center text-xs font-medium tracking-wide text-white sm:text-sm">
+          Welcome to NexaCart — Your Everyday Shopping Destination
         </div>
 
-        {/* Actions */}
-        <div className="flex shrink-0 items-center gap-3 text-[#2B426A] sm:gap-4">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-20 items-center justify-between gap-4">
 
-          {/* User Dropdown */}
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={handleAuthClick}
-              disabled={isLoading}
-              aria-expanded={isDropdownOpen}
-              aria-haspopup={isAuthenticated ? "menu" : undefined}
-              className="inline-flex items-center gap-2 font-semibold transition-colors hover:text-[#01A6E4] disabled:cursor-wait"
-            >
-              {isAuthenticated && user ? (
-                <>
-                  <span className="max-w-28 truncate text-sm sm:max-w-40 sm:text-base">
-                    {user.name}
-                  </span>
-
-                  <span className="text-xs">
-                    {isDropdownOpen ? "▲" : "▼"}
-                  </span>
-                </>
-              ) : (
-                <FaUser className="text-lg sm:text-xl" />
-              )}
-            </button>
-
-            {/* User Dropdown Menu */}
-            <AnimatePresence>
-              {isAuthenticated && user && isDropdownOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                  role="menu"
-                  className="absolute right-0 top-full mt-3 w-52 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
-                >
-                  {/* User Information */}
-                  <div className="border-b border-gray-100 px-4 py-3">
-                    <p className="truncate text-sm font-semibold text-[#2B426A]">
-                      {user.name}
-                    </p>
-
-                    <p className="truncate text-xs text-gray-500">
-                      {user.email}
-                    </p>
-
-                    <span className="mt-1 inline-block rounded bg-sky-50 px-2 py-1 text-xs font-medium text-[#01A6E4]">
-                      {user.role}
-                    </span>
-                  </div>
-
-                  {/* Dashboard */}
-                  <Link
-                    href={dashboardUrl}
-                    onClick={() => setIsDropdownOpen(false)}
-                    role="menuitem"
-                    className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-[#2B426A] transition-colors hover:bg-sky-50 hover:text-[#01A6E4]"
-                  >
-                    <FaTachometerAlt />
-                    Dashboard
-                  </Link>
-
-                  {/* Logout */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
-                  >
-                    <FaSignOutAlt />
-                    Logout
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Shopping Cart */}
-          <motion.div
-            whileHover={{ scale: 1.12 }}
-            whileTap={{ scale: 0.92 }}
-          >
+            {/* Logo */}
             <Link
-              href="/cart"
-              aria-label="Shopping cart"
-              className="inline-flex items-center justify-center transition-colors hover:text-[#01A6E4]"
+              href="/"
+              onClick={closeMenus}
+              className="flex shrink-0 items-center"
             >
-              <FaShoppingBag className="text-xl sm:text-2xl" />
+              <Image
+                src="/images/logo.jpg"
+                alt="NexaCart"
+                width={160}
+                height={48}
+                priority
+                className="h-10 w-auto object-contain"
+              />
             </Link>
-          </motion.div>
 
-          {/* Mobile Menu Button */}
-          <button
-            type="button"
-            className="inline-flex items-center justify-center transition-colors hover:text-[#01A6E4] md:hidden"
-            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={isMobileMenuOpen}
-            onClick={() =>
-              setIsMobileMenuOpen((prev) => !prev)
-            }
-          >
-            {isMobileMenuOpen ? (
-              <FaTimes className="text-xl sm:text-2xl" />
-            ) : (
-              <FaBars className="text-xl sm:text-2xl" />
-            )}
-          </button>
-        </div>
-      </nav>
-
-      {/* Mobile Navigation */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <motion.div
-            ref={mobileMenuRef}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.25 }}
-            className="overflow-hidden border-t border-gray-100 bg-white md:hidden"
-          >
-            <div className="mx-auto flex max-w-7xl flex-col px-4 py-3 sm:px-6">
+            {/* Desktop Navigation */}
+            <nav className="hidden items-center gap-6 lg:flex xl:gap-8">
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
-                  onClick={closeMobileMenu}
-                  className="border-b border-gray-100 py-3 text-sm font-semibold text-[#2B426A] transition-colors last:border-b-0 hover:text-[#01A6E4]"
+                  onClick={closeMenus}
+                  className={`relative py-2 text-sm font-semibold transition-colors ${
+                    isActive(link.href)
+                      ? "text-[#01A6E4]"
+                      : "text-[#2B426A] hover:text-[#01A6E4]"
+                  }`}
                 >
                   {link.name}
+
+                  {isActive(link.href) && (
+                    <span className="absolute bottom-0 left-0 h-0.5 w-full rounded-full bg-[#01A6E4]" />
+                  )}
                 </Link>
               ))}
+            </nav>
+
+            {/* Desktop Search */}
+            <form
+              onSubmit={handleSearch}
+              className="hidden max-w-xs flex-1 items-center rounded-full border border-gray-200 bg-gray-50 px-4 py-2 transition focus-within:border-[#01A6E4] lg:flex"
+            >
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search products..."
+                className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-400"
+              />
+
+              <button
+                type="submit"
+                aria-label="Search products"
+                className="ml-2 text-[#2B426A] transition hover:text-[#01A6E4]"
+              >
+                <FaSearch />
+              </button>
+            </form>
+
+            {/* Right Actions */}
+            <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+
+              {/* Cart */}
+              <Link
+                href="/user/cart"
+                onClick={closeMenus}
+                aria-label="Shopping cart"
+                className={`relative flex h-10 w-10 items-center justify-center rounded-full transition ${
+                  isActive("/user/cart")
+                    ? "bg-[#01A6E4]/10 text-[#01A6E4]"
+                    : "text-[#2B426A] hover:bg-[#01A6E4]/10 hover:text-[#01A6E4]"
+                }`}
+              >
+                <FaShoppingBag className="text-xl" />
+              </Link>
+
+              {/* User Dropdown */}
+              {!isLoading && isAuthenticated && user && (
+                <div ref={dropdownRef} className="relative hidden lg:block">
+                  <button
+                    type="button"
+                    onClick={() => setIsDropdownOpen((prev) => !prev)}
+                    className="flex items-center gap-2 rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-[#2B426A] transition hover:border-[#01A6E4] hover:text-[#01A6E4]"
+                  >
+                    <FaUser />
+                    <span className="max-w-28 truncate">
+                      {user.name}
+                    </span>
+                    <span className="text-xs">
+                      {isDropdownOpen ? "▲" : "▼"}
+                    </span>
+                  </button>
+
+                  <AnimatePresence>
+                    {isDropdownOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 10, scale: 0.97 }}
+                        transition={{ duration: 0.18 }}
+                        className="absolute right-0 top-14 z-50 w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl"
+                      >
+                        <div className="border-b border-gray-100 px-5 py-4">
+                          <p className="truncate font-semibold text-[#2B426A]">
+                            {user.name}
+                          </p>
+                          <p className="mt-1 truncate text-xs text-gray-500">
+                            {user.email}
+                          </p>
+                        </div>
+
+                        <div className="p-2">
+                          <Link
+                            href={dashboardLink}
+                            onClick={closeMenus}
+                            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 transition hover:bg-[#01A6E4]/10 hover:text-[#01A6E4]"
+                          >
+                            <FaTachometerAlt />
+                            Dashboard
+                          </Link>
+
+                          
+
+                          <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-red-500 transition hover:bg-red-50"
+                          >
+                            <FaSignOutAlt />
+                            Logout
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+
+              {/* Login - Last Desktop Action */}
+              {!isLoading && !isAuthenticated && (
+                <Link
+                  href="/login"
+                  onClick={closeMenus}
+                  className="hidden items-center gap-2 rounded-full bg-[#01A6E4] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2B426A] lg:flex"
+                >
+                  <FaUser />
+                  Login
+                </Link>
+              )}
+
+              {/* Mobile Menu Button */}
+              <button
+                ref={mobileMenuButtonRef}
+                type="button"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                aria-label={
+                  isMobileMenuOpen ? "Close menu" : "Open menu"
+                }
+                aria-expanded={isMobileMenuOpen}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-[#2B426A] transition hover:bg-[#01A6E4]/10 hover:text-[#01A6E4] lg:hidden"
+              >
+                {isMobileMenuOpen ? (
+                  <FaTimes className="text-xl" />
+                ) : (
+                  <FaBars className="text-xl" />
+                )}
+              </button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </header>
+          </div>
+        </div>
+
+        {/* Mobile Menu */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              ref={mobileMenuRef}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25 }}
+              className="overflow-hidden border-t border-gray-100 bg-white lg:hidden"
+            >
+              <div className="mx-auto max-w-7xl space-y-3 px-4 py-5 sm:px-6">
+
+                {/* Mobile Search */}
+                <form
+                  onSubmit={handleSearch}
+                  className="flex items-center rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
+                >
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Search products..."
+                    className="w-full bg-transparent text-sm outline-none"
+                  />
+
+                  <button
+                    type="submit"
+                    aria-label="Search products"
+                    className="ml-2 text-[#01A6E4]"
+                  >
+                    <FaSearch />
+                  </button>
+                </form>
+
+                {/* Mobile Navigation Links */}
+                <nav className="space-y-1">
+                  {navLinks.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={closeMenus}
+                      className={`block rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                        isActive(link.href)
+                          ? "bg-[#01A6E4]/10 text-[#01A6E4]"
+                          : "text-[#2B426A] hover:bg-gray-50 hover:text-[#01A6E4]"
+                      }`}
+                    >
+                      {link.name}
+                    </Link>
+                  ))}
+
+                  <Link
+                    href="/user/cart"
+                    onClick={closeMenus}
+                    className={`block rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                      isActive("/cart")
+                        ? "bg-[#01A6E4]/10 text-[#01A6E4]"
+                        : "text-[#2B426A] hover:bg-gray-50 hover:text-[#01A6E4]"
+                    }`}
+                  >
+                    Shopping Cart
+                  </Link>
+                </nav>
+
+                {/* Mobile Auth Actions - Last */}
+                <div className="border-t border-gray-100 pt-3">
+                  {!isLoading && isAuthenticated && user ? (
+                    <div className="space-y-2">
+                      <div className="rounded-xl bg-gray-50 px-4 py-3">
+                        <p className="font-semibold text-[#2B426A]">
+                          {user.name}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-gray-500">
+                          {user.email}
+                        </p>
+                      </div>
+
+                      <Link
+                        href={dashboardLink}
+                        onClick={closeMenus}
+                        className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-[#2B426A] transition hover:bg-[#01A6E4]/10 hover:text-[#01A6E4]"
+                      >
+                        <FaTachometerAlt />
+                        Dashboard
+                      </Link>
+
+                     
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-red-500 transition hover:bg-red-50"
+                      >
+                        <FaSignOutAlt />
+                        Logout
+                      </button>
+                    </div>
+                  ) : !isLoading ? (
+                    <Link
+                      href="/login"
+                      onClick={closeMenus}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#01A6E4] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#2B426A]"
+                    >
+                      <FaUser />
+                      Login
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+    </>
   );
 }

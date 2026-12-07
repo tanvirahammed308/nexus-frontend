@@ -1,9 +1,10 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   FiArrowLeft,
@@ -39,11 +40,25 @@ interface AlertState {
 
 export default function CartPage() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
 
+  // Redux state
   const cartItems = useAppSelector((state) => state.cart.items);
 
+  const { isAuthenticated, isLoading } = useAppSelector(
+    (state) => state.auth
+  );
+
+  // Local state
   const [currentPage, setCurrentPage] = useState(1);
   const [alert, setAlert] = useState<AlertState | null>(null);
+
+  // Authentication protection
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      router.replace("/login?redirect=/cart");
+    }
+  }, [isLoading, isAuthenticated, router]);
 
   // Calculate subtotal
   const subtotal = useMemo(() => {
@@ -94,6 +109,7 @@ export default function CartPage() {
         type: "warning",
         message: "You cannot add more than the available stock.",
       });
+
       return;
     }
 
@@ -142,6 +158,23 @@ export default function CartPage() {
       message: "All products have been removed from your cart!",
     });
   };
+
+  // Authentication loading and redirect state
+  if (isLoading || !isAuthenticated) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F5F8FC] px-4">
+        <div className="text-center">
+          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-gray-200 border-t-[#01A6E4]" />
+
+          <p className="mt-4 text-sm font-medium text-[#2B426A]">
+            {isLoading
+              ? "Checking authentication..."
+              : "Redirecting to login..."}
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   // Empty Cart
   if (cartItems.length === 0) {

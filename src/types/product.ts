@@ -1,3 +1,4 @@
+
 export interface Product {
   id: number;
   name: string;
@@ -5,6 +6,7 @@ export interface Product {
   price: number;
   stock: number;
   image: string | null;
+  createdAt: string;
 }
 
 export interface ProductFormData {

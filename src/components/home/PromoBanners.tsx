@@ -26,7 +26,7 @@ const banners = [
 
 export default function PromoBanners() {
   return (
-    <section className="my-10 grid grid-cols-1 gap-5 md:grid-cols-2">
+    <section className=" grid grid-cols-1 gap-5 md:grid-cols-2">
       {banners.map((banner) => (
         <div
           key={banner.title}
@@ -43,7 +43,7 @@ export default function PromoBanners() {
           <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-transparent" />
 
           <div className="absolute inset-0 flex flex-col items-start justify-center p-6 sm:p-9">
-            <h2 className="max-w-xs text-2xl font-bold text-white sm:text-3xl">
+            <h2 className=" text-2xl font-bold text-white sm:text-3xl">
               {banner.title}
             </h2>
 
