@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -82,9 +82,9 @@ function ProductImage({
   );
 }
 
-// -------------------- Products Page --------------------
+// -------------------- Products Page Content --------------------
 
-export default function ProductsPage() {
+function ProductsPageContent() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -722,5 +722,27 @@ export default function ProductsPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+// -------------------- Products Page Wrapper --------------------
+
+export default function ProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#01A6E4]" />
+
+            <p className="text-sm font-medium text-[#2B426A]">
+              Loading products...
+            </p>
+          </div>
+        </main>
+      }
+    >
+      <ProductsPageContent />
+    </Suspense>
   );
 }
