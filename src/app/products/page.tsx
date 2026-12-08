@@ -1,8 +1,10 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   FiSearch,
@@ -24,7 +26,6 @@ import {
 } from "@/lib/features/products/productSlice";
 
 import { fetchCategories } from "@/lib/features/categories/categorySlice";
-
 import { addToCart } from "@/lib/features/cart/cartSlice";
 
 import Alert from "@/components/ui/Alert";
@@ -32,7 +33,7 @@ import Alert from "@/components/ui/Alert";
 import type { Product } from "@/types/product";
 import type { Category } from "@/types/category";
 
-// -------------------- Alert Types --------------------
+// -------------------- Types --------------------
 
 type AlertType = "success" | "error" | "warning" | "info";
 
@@ -40,8 +41,6 @@ interface AlertState {
   type: AlertType;
   message: string;
 }
-
-// -------------------- Product Category --------------------
 
 type ProductWithCategory = Product & {
   categoryId?: string | number | null;
@@ -87,26 +86,41 @@ function ProductImage({
 
 export default function ProductsPage() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // URL is the single source of truth for search.
+  const search = searchParams.get("search") ?? "";
 
   const { products, isLoading, error } = useAppSelector(
     (state) => state.products,
   );
 
-  const { categories } = useAppSelector((state) => state.categories);
+  const { categories } = useAppSelector(
+    (state) => state.categories,
+  );
 
   const isAuthenticated = useAppSelector(
     (state) => state.auth.isAuthenticated,
   );
 
-  // -------------------- Alert State --------------------
+  // -------------------- States --------------------
 
   const [alert, setAlert] = useState<AlertState | null>(null);
+
+  const [sortBy, setSortBy] = useState("latest");
+  const [stockFilter, setStockFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(8);
+
+  // -------------------- Alert --------------------
 
   function showAlert(type: AlertType, message: string) {
     setAlert({ type, message });
   }
 
-  // Alert disappears after 5 seconds
   useEffect(() => {
     if (!alert) return;
 
@@ -117,18 +131,6 @@ export default function ProductsPage() {
     return () => clearTimeout(timer);
   }, [alert]);
 
-  // -------------------- Filter States --------------------
-
-  const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState("latest");
-  const [stockFilter, setStockFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-
-  // -------------------- Pagination --------------------
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(8);
-
   // -------------------- Fetch Data --------------------
 
   useEffect(() => {
@@ -136,10 +138,31 @@ export default function ProductsPage() {
     void dispatch(fetchCategories());
   }, [dispatch]);
 
+  // -------------------- Search --------------------
+
+  function updateSearch(value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    const trimmedValue = value.trim();
+
+    if (trimmedValue) {
+      params.set("search", trimmedValue);
+    } else {
+      params.delete("search");
+    }
+
+    const queryString = params.toString();
+
+    router.replace(
+      queryString ? `/products?${queryString}` : "/products",
+      { scroll: false },
+    );
+
+    setCurrentPage(1);
+  }
+
   // -------------------- Add To Cart --------------------
 
   function handleAddToCart(product: Product) {
-    // Check authentication
     if (!isAuthenticated) {
       showAlert(
         "warning",
@@ -148,13 +171,11 @@ export default function ProductsPage() {
       return;
     }
 
-    // Check stock
     if (product.stock <= 0) {
       showAlert("error", "This product is out of stock.");
       return;
     }
 
-    // Add product to Redux cart
     dispatch(
       addToCart({
         productId: String(product.id),
@@ -180,7 +201,8 @@ export default function ProductsPage() {
     if (searchValue) {
       result = result.filter((product) => {
         const name = product.name?.toLowerCase() ?? "";
-        const description = product.description?.toLowerCase() ?? "";
+        const description =
+          product.description?.toLowerCase() ?? "";
 
         return (
           name.includes(searchValue) ||
@@ -214,11 +236,15 @@ export default function ProductsPage() {
 
     // Sorting
     if (sortBy === "price-low") {
-      result.sort((a, b) => Number(a.price) - Number(b.price));
+      result.sort(
+        (a, b) => Number(a.price) - Number(b.price),
+      );
     }
 
     if (sortBy === "price-high") {
-      result.sort((a, b) => Number(b.price) - Number(a.price));
+      result.sort(
+        (a, b) => Number(b.price) - Number(a.price),
+      );
     }
 
     if (sortBy === "name") {
@@ -238,7 +264,8 @@ export default function ProductsPage() {
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
   const paginatedProducts = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * itemsPerPage;
+    const startIndex =
+      (safeCurrentPage - 1) * itemsPerPage;
 
     return filteredProducts.slice(
       startIndex,
@@ -269,27 +296,27 @@ export default function ProductsPage() {
 
   async function handleRefresh() {
     dispatch(clearProductError());
-
     await dispatch(fetchProducts());
-
     setCurrentPage(1);
   }
 
   // -------------------- Clear Filters --------------------
 
   function handleClearFilters() {
-    setSearch("");
     setSortBy("latest");
     setStockFilter("all");
     setCategoryFilter("all");
     setCurrentPage(1);
+
+    router.replace("/products", { scroll: false });
   }
 
   // -------------------- UI --------------------
 
   return (
     <main className="min-h-screen bg-gray-50">
-      {/* Custom Alert */}
+      {/* Alert */}
+
       {alert && (
         <Alert
           type={alert.type}
@@ -299,6 +326,7 @@ export default function ProductsPage() {
       )}
 
       {/* Page Header */}
+
       <section className="bg-[#2B426A] py-14 text-white md:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-sky-300">
@@ -327,12 +355,17 @@ export default function ProductsPage() {
       </section>
 
       {/* Products Section */}
+
       <section className="py-12 md:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Search & Filters */}
+
+          {/* Search and Filters */}
+
           <div className="mb-8 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm md:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+
               {/* Search */}
+
               <div className="relative w-full lg:max-w-md">
                 <FiSearch
                   size={20}
@@ -342,10 +375,9 @@ export default function ProductsPage() {
                 <input
                   type="text"
                   value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(event) =>
+                    updateSearch(event.target.value)
+                  }
                   placeholder="Search products..."
                   className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-12 pr-10 text-sm outline-none transition focus:border-[#01A6E4] focus:bg-white"
                 />
@@ -353,10 +385,7 @@ export default function ProductsPage() {
                 {search && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearch("");
-                      setCurrentPage(1);
-                    }}
+                    onClick={() => updateSearch("")}
                     aria-label="Clear search"
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
                   >
@@ -366,8 +395,11 @@ export default function ProductsPage() {
               </div>
 
               {/* Filters */}
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {/* Category Filter */}
+
+                {/* Category */}
+
                 <select
                   value={categoryFilter}
                   onChange={(event) => {
@@ -388,7 +420,8 @@ export default function ProductsPage() {
                   ))}
                 </select>
 
-                {/* Stock Filter */}
+                {/* Stock */}
+
                 <select
                   value={stockFilter}
                   onChange={(event) => {
@@ -402,7 +435,8 @@ export default function ProductsPage() {
                   <option value="out-of-stock">Out of Stock</option>
                 </select>
 
-                {/* Sort */}
+                {/* Sorting */}
+
                 <select
                   value={sortBy}
                   onChange={(event) => {
@@ -420,11 +454,14 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          {/* Products Header */}
+          {/* Products Heading */}
+
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-[#2B426A] md:text-2xl">
-                All Products
+                {search.trim()
+                  ? `Search Results for "${search}"`
+                  : "All Products"}
               </h2>
 
               <p className="mt-1 text-sm text-gray-500">
@@ -448,6 +485,7 @@ export default function ProductsPage() {
           </div>
 
           {/* Error */}
+
           {error && !isLoading && (
             <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
               <p>{error}</p>
@@ -465,7 +503,8 @@ export default function ProductsPage() {
             </div>
           )}
 
-          {/* Loading Skeleton */}
+          {/* Loading */}
+
           {isLoading ? (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 8 }).map((_, index) => (
@@ -486,13 +525,15 @@ export default function ProductsPage() {
           ) : paginatedProducts.length > 0 ? (
             <>
               {/* Product Grid */}
+
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 {paginatedProducts.map((product) => (
                   <div
                     key={product.id}
                     className="group overflow-hidden rounded-2xl border border-gray-100 bg-white transition duration-300 hover:-translate-y-1 hover:border-[#01A6E4]/30 hover:shadow-xl"
                   >
-                    {/* Product Image */}
+                    {/* Image */}
+
                     <Link
                       href={`/products/${product.id}`}
                       className="relative block h-64 overflow-hidden bg-gray-50"
@@ -513,7 +554,8 @@ export default function ProductsPage() {
                       )}
                     </Link>
 
-                    {/* Product Details */}
+                    {/* Details */}
+
                     <div className="p-5">
                       <Link href={`/products/${product.id}`}>
                         <h3 className="line-clamp-1 text-base font-semibold text-[#2B426A] transition hover:text-[#01A6E4]">
@@ -544,11 +586,11 @@ export default function ProductsPage() {
                       </div>
 
                       {/* Add to Cart */}
+
                       <button
                         type="button"
                         onClick={() => handleAddToCart(product)}
                         disabled={product.stock <= 0}
-                        aria-label="Add to cart"
                         className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#01A6E4] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#2B426A] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <FiShoppingCart size={17} />
@@ -559,6 +601,7 @@ export default function ProductsPage() {
                       </button>
 
                       {/* View Product */}
+
                       <Link
                         href={`/products/${product.id}`}
                         className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#2B426A] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#01A6E4]"
@@ -573,8 +616,11 @@ export default function ProductsPage() {
               </div>
 
               {/* Pagination */}
+
               <div className="mt-10 flex flex-col gap-4 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+
                 {/* Items Per Page */}
+
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <label htmlFor="itemsPerPage">Show:</label>
 
@@ -596,9 +642,9 @@ export default function ProductsPage() {
                   <span>per page</span>
                 </div>
 
-                {/* Pagination Controls */}
+                {/* Pagination Buttons */}
+
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Previous */}
                   <button
                     type="button"
                     onClick={() =>
@@ -611,7 +657,6 @@ export default function ProductsPage() {
                     Previous
                   </button>
 
-                  {/* Page Numbers */}
                   {pageNumbers.map((page) => (
                     <button
                       key={page}
@@ -631,7 +676,6 @@ export default function ProductsPage() {
                     </button>
                   ))}
 
-                  {/* Next */}
                   <button
                     type="button"
                     onClick={() =>
@@ -650,6 +694,7 @@ export default function ProductsPage() {
             </>
           ) : (
             /* Empty State */
+
             <div className="rounded-2xl border border-gray-100 bg-white px-6 py-16 text-center shadow-sm">
               <FiPackage
                 size={48}
