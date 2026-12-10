@@ -42,14 +42,6 @@ interface AlertState {
   message: string;
 }
 
-type ProductWithCategory = Product & {
-  categoryId?: string | number | null;
-  category?: {
-    id: string | number;
-    name?: string;
-  } | null;
-};
-
 // -------------------- Product Image --------------------
 
 function ProductImage({
@@ -89,7 +81,6 @@ function ProductsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // URL is the single source of truth for search.
   const search = searchParams.get("search") ?? "";
 
   const { products, isLoading, error } = useAppSelector(
@@ -193,9 +184,10 @@ function ProductsPageContent() {
   // -------------------- Filter & Sort --------------------
 
   const filteredProducts = useMemo(() => {
-    let result = [...products] as ProductWithCategory[];
+    // Always create a new array.
+    let result = [...products];
 
-    // Search
+    // Search Filter
     const searchValue = search.trim().toLowerCase();
 
     if (searchValue) {
@@ -218,9 +210,9 @@ function ProductsPageContent() {
           product.categoryId ?? product.category?.id;
 
         return (
-          productCategoryId !== undefined &&
           productCategoryId !== null &&
-          String(productCategoryId) === categoryFilter
+          productCategoryId !== undefined &&
+          Number(productCategoryId) === Number(categoryFilter)
         );
       });
     }
