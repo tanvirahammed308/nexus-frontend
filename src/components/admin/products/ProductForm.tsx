@@ -1,7 +1,12 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type ChangeEvent,
+} from "react";
 import Image from "next/image";
 
 import {
@@ -26,6 +31,8 @@ import Alert from "@/components/ui/Alert";
 
 import type { Product } from "@/types/product";
 
+// -------------------- Types --------------------
+
 interface ProductFormProps {
   product?: Product | null;
   onSuccess: () => void;
@@ -40,20 +47,32 @@ interface ProductFormValues {
   categoryId: string;
 }
 
-interface ProductWithCategory extends Product {
-  categoryId?: string | number;
-  category?: {
-    id: string | number;
-  } | null;
+type ProductWithCategory = Product;
+
+// -------------------- Helpers --------------------
+
+function getInitialForm(
+  product?: Product | null,
+): ProductFormValues {
+  const productData = product as
+    | ProductWithCategory
+    | null
+    | undefined;
+
+  return {
+    name: product?.name ?? "",
+    description: product?.description ?? "",
+    price: String(product?.price ?? ""),
+    stock: String(product?.stock ?? ""),
+    categoryId: String(
+      productData?.categoryId ??
+        productData?.category?.id ??
+        "",
+    ),
+  };
 }
 
-const initialForm: ProductFormValues = {
-  name: "",
-  description: "",
-  price: "",
-  stock: "",
-  categoryId: "",
-};
+// -------------------- Product Form --------------------
 
 export default function ProductForm({
   product,
@@ -62,47 +81,55 @@ export default function ProductForm({
 }: ProductFormProps) {
   const dispatch = useAppDispatch();
 
-  // Product Redux state
+  // -------------------- Redux State --------------------
+
   const { isSaving, error } = useAppSelector(
-    (state) => state.products
+    (state) => state.products,
   );
 
-  // Category Redux state
   const {
     categories,
     loading: categoriesLoading,
   } = useAppSelector((state) => state.categories);
 
-  const productData = product as ProductWithCategory | null | undefined;
+  // -------------------- Local State --------------------
 
-  const [formData, setFormData] = useState<ProductFormValues>(() => ({
-    name: product?.name ?? "",
-    description: product?.description ?? "",
-    price: String(product?.price ?? ""),
-    stock: String(product?.stock ?? ""),
-    categoryId: String(
-      productData?.categoryId ?? productData?.category?.id ?? ""
-    ),
-  }));
+  const [formData, setFormData] = useState<ProductFormValues>(
+    () => getInitialForm(product),
+  );
 
   const [image, setImage] = useState<File | null>(null);
 
   const [imagePreview, setImagePreview] = useState(
-    product?.image ?? ""
+    product?.image ?? "",
   );
 
   const [validationError, setValidationError] = useState("");
 
-  // Fetch categories
+  // -------------------- Fetch Categories --------------------
+
   useEffect(() => {
-    dispatch(fetchCategories());
+    void dispatch(fetchCategories());
   }, [dispatch]);
 
-  // Handle input changes
+  // -------------------- Image Preview Cleanup --------------------
+
+  useEffect(() => {
+    if (!imagePreview.startsWith("blob:")) {
+      return;
+    }
+
+    return () => {
+      URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
+  // -------------------- Input Change --------------------
+
   function handleChange(
     event: ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    >,
   ) {
     const { name, value } = event.target;
 
@@ -110,23 +137,30 @@ export default function ProductForm({
       ...previous,
       [name]: value,
     }));
+
+    setValidationError("");
   }
 
-  // Handle image selection
+  // -------------------- Image Selection --------------------
+
   function handleImageChange(
-    event: ChangeEvent<HTMLInputElement>
+    event: ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     if (!file.type.startsWith("image/")) {
       setValidationError("Please select a valid image.");
+      event.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       setValidationError("Image size cannot exceed 5MB.");
+      event.target.value = "";
       return;
     }
 
@@ -135,17 +169,24 @@ export default function ProductForm({
     setImagePreview(URL.createObjectURL(file));
   }
 
-  // Remove image
+  // -------------------- Remove Selected Image --------------------
+
   function handleRemoveImage() {
     setImage(null);
     setImagePreview("");
   }
 
-  // Validate form
+  // -------------------- Validation --------------------
+
   function validateForm(): boolean {
-    if (formData.name.trim().length < 2) {
+    const name = formData.name.trim();
+    const price = Number(formData.price);
+    const stock = Number(formData.stock);
+    const categoryId = Number(formData.categoryId);
+
+    if (name.length < 2) {
       setValidationError(
-        "Product name must be at least 2 characters."
+        "Product name must be at least 2 characters.",
       );
       return false;
     }
@@ -156,18 +197,31 @@ export default function ProductForm({
     }
 
     if (
-      !formData.price ||
-      !Number.isFinite(Number(formData.price)) ||
-      Number(formData.price) < 0
+      !Number.isSafeInteger(categoryId) ||
+      categoryId <= 0 ||
+      !categories.some(
+        (category) => Number(category.id) === categoryId,
+      )
+    ) {
+      setValidationError(
+        "Please select a valid product category.",
+      );
+      return false;
+    }
+
+    if (
+      formData.price.trim() === "" ||
+      !Number.isFinite(price) ||
+      price < 0
     ) {
       setValidationError("Please enter a valid product price.");
       return false;
     }
 
     if (
-      formData.stock === "" ||
-      !Number.isInteger(Number(formData.stock)) ||
-      Number(formData.stock) < 0
+      formData.stock.trim() === "" ||
+      !Number.isSafeInteger(stock) ||
+      stock < 0
     ) {
       setValidationError("Please enter a valid stock quantity.");
       return false;
@@ -181,24 +235,32 @@ export default function ProductForm({
     return true;
   }
 
-  // Submit product
+  // -------------------- Submit Product --------------------
+
   async function handleSubmit(
-    event: FormEvent<HTMLFormElement>
+    event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
 
     setValidationError("");
     dispatch(clearProductError());
 
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      return;
+    }
 
     const data = new FormData();
 
     data.append("name", formData.name.trim());
     data.append("description", formData.description.trim());
-    data.append("price", formData.price);
-    data.append("stock", formData.stock);
-    data.append("categoryId", formData.categoryId);
+    data.append("price", String(Number(formData.price)));
+    data.append("stock", String(Number(formData.stock)));
+
+    // Send the selected category ID.
+    data.append(
+      "categoryId",
+      String(Number(formData.categoryId)),
+    );
 
     if (image) {
       data.append("image", image);
@@ -210,7 +272,7 @@ export default function ProductForm({
           updateProduct({
             id: product.id,
             data,
-          })
+          }),
         ).unwrap();
       } else {
         await dispatch(createProduct(data)).unwrap();
@@ -218,13 +280,16 @@ export default function ProductForm({
 
       onSuccess();
     } catch {
-      // Redux error is displayed below.
+      // Redux error is displayed in the form.
     }
   }
+
+  // -------------------- UI --------------------
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Validation Error */}
+
       {validationError && (
         <Alert
           type="error"
@@ -234,6 +299,7 @@ export default function ProductForm({
       )}
 
       {/* API Error */}
+
       {error && (
         <Alert
           type="error"
@@ -243,6 +309,7 @@ export default function ProductForm({
       )}
 
       {/* Product Image */}
+
       <div>
         <label className="mb-2 block text-sm font-semibold text-[#2B426A]">
           Product Image {!product && "*"}
@@ -262,7 +329,10 @@ export default function ProductForm({
             </div>
           ) : (
             <>
-              <FiImage size={38} className="text-[#01A6E4]" />
+              <FiImage
+                size={38}
+                className="text-[#01A6E4]"
+              />
 
               <p className="mt-2 text-sm font-medium text-[#2B426A]">
                 Click to upload product image
@@ -276,7 +346,7 @@ export default function ProductForm({
 
           <input
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={handleImageChange}
             disabled={isSaving}
             className="hidden"
@@ -288,15 +358,16 @@ export default function ProductForm({
             type="button"
             onClick={handleRemoveImage}
             disabled={isSaving}
-            className="mt-2 flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600"
+            className="mt-2 flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600 disabled:opacity-50"
           >
             <FiX size={14} />
-            Remove image
+            Remove image preview
           </button>
         )}
       </div>
 
       {/* Product Name */}
+
       <div>
         <label
           htmlFor="product-name"
@@ -320,6 +391,7 @@ export default function ProductForm({
       </div>
 
       {/* Category Dropdown */}
+
       <div>
         <label
           htmlFor="product-category"
@@ -362,6 +434,7 @@ export default function ProductForm({
       </div>
 
       {/* Product Description */}
+
       <div>
         <label
           htmlFor="product-description"
@@ -383,6 +456,7 @@ export default function ProductForm({
       </div>
 
       {/* Price and Stock */}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label
@@ -432,6 +506,7 @@ export default function ProductForm({
       </div>
 
       {/* Action Buttons */}
+
       <div className="flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">
         <button
           type="button"
