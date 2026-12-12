@@ -98,7 +98,7 @@ export default function FeaturedProducts() {
                   key={index}
                   className="animate-pulse overflow-hidden rounded-3xl border border-gray-100 bg-white"
                 >
-                  <div className="aspect-[4/3] bg-gray-100" />
+                  <div className="aspect-4/3 bg-gray-100" />
 
                   <div className="space-y-4 p-6">
                     <div className="h-5 w-3/4 rounded-lg bg-gray-100" />

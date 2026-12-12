@@ -141,7 +141,7 @@ useEffect(() => {
         <div className="relative overflow-hidden bg-[#F5F9FC]">
           <Link
             href={`/products/${product.id}`}
-            className="relative block aspect-[4/3] overflow-hidden"
+            className="relative block aspect-4/3 overflow-hidden"
           >
             {product.image && !imageError ? (
               <Image
@@ -199,7 +199,7 @@ useEffect(() => {
         {/* Product Content */}
         <div className="flex flex-1 flex-col p-5 sm:p-6">
           <Link href={`/products/${product.id}`}>
-            <h3 className="line-clamp-2 min-h-[48px] text-lg font-bold leading-6 text-[#2B426A] transition-colors group-hover:text-[#01A6E4]">
+            <h3 className="line-clamp-2 min-h-12 text-lg font-bold leading-6 text-[#2B426A] transition-colors group-hover:text-[#01A6E4]">
               {product.name}
             </h3>
           </Link>
@@ -212,7 +212,7 @@ useEffect(() => {
               </p>
 
               <p className="mt-1 text-2xl font-extrabold tracking-tight text-[#01A6E4]">
-                {Number(product.price).toLocaleString("en-BD")}
+                ${Number(product.price).toLocaleString("en-US")}
               </p>
             </div>
 
