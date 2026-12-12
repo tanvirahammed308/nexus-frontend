@@ -561,7 +561,7 @@ function ProductsPageContent() {
 
                       <div className="mt-4 flex items-center justify-between gap-2">
                         <p className="text-xl font-bold text-[#01A6E4]">
-                          {Number(product.price).toLocaleString("en-BD")}
+                          {Number(product.price).toLocaleString("en-US")}
                         </p>
 
                         <span

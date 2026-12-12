@@ -16,7 +16,7 @@ export default function NewArrivalCard({
   return (
     <article className="group overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
       {/* Product Image */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-gray-50">
+      <div className="relative aspect-4/3 overflow-hidden bg-gray-50">
         {product.image ? (
           <Image
             src={product.image}
@@ -60,7 +60,7 @@ export default function NewArrivalCard({
         </h3>
 
         <p className="mt-3 text-xl font-extrabold text-[#01A6E4]">
-          ${Number(product.price).toLocaleString("en-BD")}
+          ${Number(product.price).toLocaleString("en-US")}
         </p>
 
         <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
