@@ -1,4 +1,4 @@
-# NexaCart Frontend
+# Nexus Frontend
 
 A modern and responsive e-commerce frontend built with **Next.js**, **TypeScript**, **Redux Toolkit**, and **Tailwind CSS**. NexaCart provides a seamless online shopping experience with product browsing, authentication, cart management, wishlists, checkout, and order tracking.
 
